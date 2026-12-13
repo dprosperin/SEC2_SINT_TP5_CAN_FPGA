@@ -1,0 +1,38 @@
+# ===== Vivado (2020.2+ / 2025.x) =====
+
+# Projet généré par recreate.tcl
+vivado/
+
+# Répertoires générés par Vivado (tout se régénère)
+*.cache/
+*.gen/
+*.hw/
+*.runs/
+*.sim/
+*.ip_user_files/
+*.hbs/
+.Xil/
+xsim.dir/
+
+# Journaux et fichiers temporaires
+*.jou
+*.log
+*.str
+*.backup.*
+vivado*.zip
+vivado_pid*.str
+webtalk*
+usage_statistics_webtalk.*
+*.wdb
+*.pb
+*.dcp
+
+# Sorties de synthèse/implémentation
+# (décommente si tu ne veux pas garder les bitstreams)
+# *.bit
+# *.ltx
+
+# Divers éditeur / OS
+*~
+*.swp
+.DS_Store
