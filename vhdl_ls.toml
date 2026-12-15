@@ -1,0 +1,4 @@
+# Configuration de VHDL LS (extension VS Code hbohlin.vhdl-ls)
+# Liste les fichiers du projet pour l'analyse et la navigation dans le code.
+[libraries]
+lib.files = ["src/*.vhd", "sim/*.vhd"]

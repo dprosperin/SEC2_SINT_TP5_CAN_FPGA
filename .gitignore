@@ -36,3 +36,11 @@ usage_statistics_webtalk.*
 *~
 *.swp
 .DS_Store
+
+# Simulation GHDL (scripts/simu.sh)
+build/
+*.ghw
+*.vcd
+work-obj*.cf
+
+.idea/

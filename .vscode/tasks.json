@@ -1,0 +1,40 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "simu",
+            "detail": "Simulation GHDL puis ouverture de GTKWave",
+            "type": "shell",
+            "command": "${workspaceFolder}/scripts/simu.sh",
+            "args": ["${input:testbench}", "${input:stopTime}"],
+            "group": { "kind": "test", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+            "problemMatcher": {
+                "owner": "ghdl",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^(.*\\.vhdl?):(\\d+):(\\d+):(?:(error|warning):)?\\s*(.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                }
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testbench",
+            "type": "promptString",
+            "description": "Entité de test à simuler",
+            "default": "test_bench"
+        },
+        {
+            "id": "stopTime",
+            "type": "promptString",
+            "description": "Durée de simulation (ex. 1us, 500ns, 10ms)",
+            "default": "1us"
+        }
+    ]
+}
