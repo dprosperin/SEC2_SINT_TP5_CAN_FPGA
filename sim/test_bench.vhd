@@ -20,7 +20,7 @@ begin
 mainMap : source_file port map (horloge,laLED);
 
 horloge_100MHZ : process begin
-    wait for 5ns ;
+    wait for 5 ns;
     horloge <= not horloge;
 end process ;
 
