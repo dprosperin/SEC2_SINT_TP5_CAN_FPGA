@@ -6,7 +6,7 @@ entity testbench_blink is
 end testbench_blink;
 
 architecture Behavioral of testbench_blink is
-    signal reset_tb: std_logic;
+    signal reset_tb: std_logic := '0';
     signal clock_tb : std_logic := '0';
     signal led0_tb : std_logic;
 begin
@@ -17,14 +17,7 @@ begin
                clock => clock_tb,
                led0 =>  led0_tb
                );
-    
-    processs_reset : process
-    begin
-        reset_tb <= '0';
-        wait for 2000 ms;
-        reset_tb <= '1';
-        wait; 
-    end process;
+   
 
     clk_10ns : process
     begin
