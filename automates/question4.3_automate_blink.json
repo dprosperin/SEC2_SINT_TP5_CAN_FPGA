@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "0.3",
+  "components": [
+    {
+      "name": "blink",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "led0",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "count",
+          "type": "uint<26>",
+          "reset": "0"
+        }
+      ],
+      "initialState": "LEDBas",
+      "states": [
+        {
+          "name": "LEDBas",
+          "outputs": {
+            "led0": "0"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDBas",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "LEDHaut",
+          "outputs": {
+            "led0": "1"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDHaut",
+              "actions": []
+            }
+          ]
+        }
+      ],
+      "params": [
+        {
+          "name": "HALF_PERIOD",
+          "default": 50000000
+        }
+      ]
+    }
+  ],
+  "tests": [],
+  "diagram": {
+    "version": 1,
+    "fsm": {
+      "blink": {
+        "states": {
+          "LEDBas": {
+            "id": "atv_125wgz8ft",
+            "x": 80,
+            "y": 100
+          },
+          "LEDHaut": {
+            "id": "atv_d0hj9ooud",
+            "x": 300,
+            "y": 105
+          }
+        },
+        "transitions": {
+          "LEDBas": [
+            {
+              "id": "atv_qj6t0qgik"
+            },
+            {
+              "id": "atv_xctr1jh4g"
+            },
+            {
+              "id": "atv_7ovlt4c1d"
+            }
+          ],
+          "LEDHaut": [
+            {
+              "id": "atv_c3rr8lm9j"
+            },
+            {
+              "id": "atv_wd6trhga2",
+              "labelDx": 39,
+              "labelDy": -21
+            },
+            {
+              "id": "atv_ym844vcgf"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 103.13724170631251,
+          "y": 163.9294127071771,
+          "zoom": 1.9969159657079265
+        }
+      }
+    }
+  }
+}
