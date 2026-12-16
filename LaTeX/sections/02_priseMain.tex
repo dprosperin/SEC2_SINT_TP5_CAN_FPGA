@@ -1,0 +1,183 @@
+\sect{Prise en main de Xenomai}\label{sec:Prise}
+\subsect{1.1 Les tâches et ressources dans Xenomai}
+
+\txt{\question{1} Les tâches sont représentées par des structures de type \texttt{RT\_TASK}, déclarées comme variables globales juste après les \texttt{\#include} du fichier \texttt{XenoTuto.cpp} :}
+
+\begin{lstlisting}[language=C++]
+    RT_TASK task1;  // tâche temps réel
+    RT_TASK task2;
+    RT_TASK task3;
+\end{lstlisting}
+
+\txt{On reconnaît aussi deux structures vues en cours : un mutex (\texttt{RT\_MUTEX}), qui protège la variable partagée, et un sémaphore (\texttt{RT\_SEM}) :}
+
+\begin{lstlisting}[language=C++]
+    RT_MUTEX mutex_cmpt; // exclusion mutuelle
+    RT_SEM barrier;      // sémaphore de synchronisation
+\end{lstlisting}
+
+\txt{\question{2} Pour créer une tâche avec le framework \texttt{Xenomai}, il faut utiliser la fonction \texttt{rt\_task\_create()}, puis la lancée avec \texttt{rt\_task\_start()}. Pour \texttt{task1}, les commandes sont les suivantes : :}
+
+\begin{lstlisting}
+    rt_task_create(&task1, "th1", 0, 10, 0);
+    rt_task_start(&task1, &loop_plusplus, 0);
+\end{lstlisting}
+
+\txt{On passe à \texttt{rt\_task\_create()} un pointeur vers la structure de la tâche, son nom, la taille de pile, la priorité (10) et des options. \texttt{rt\_task\_start()} reçoit la tâche, le pointeur vers la fonction qu'elle exécute et l'argument transmis à cette fonction.}
+
+% pas sur que ça soit pertinent
+% \txt{On remarque que chaque appel est suivi d'un test de la valeur retournée, pour détecter une erreur avant de continuer.}
+
+\txt{La tâche \texttt{task3} n'affiche jamais son nom dans le terminale car elle n'est jamais démarrée. On ajoute donc son lancement dans le \texttt{main} :}
+
+\begin{lstlisting}
+    rt_task_start(&task3, &print_cmpt, 0);
+\end{lstlisting}
+
+\txt{\question{3}Le sémaphore \texttt{barrier} sert de point de synchronisation au démarrage : chaque tâche s'y bloque tant qu'il n'est pas libéré. Il est initialisé à 0, donc les tâches y restent bloquées indéfiniment.}
+
+\txt{Notre première idée était d'initialiser le sémaphore à 3 afin de débloquer le programme, permettant ainsi aux trois tâches de ne rester bloqué sur le sémaphore.}
+
+\begin{lstlisting}
+    rt_sem_create(&barrier, "s_sync", 3, S_FIFO);
+\end{lstlisting}
+
+
+\txt{Mais ce n'est pas le comportement voulu : les tâches doivent démarrer ensemble après le signal du \texttt{main}. On a alors essayé \texttt{rt\_sem\_broadcast()}, qui libère toutes les tâches en attente d'un coup. On constate que le résultat est incorrect : l'ASCII art \emph{Space Invaders} s'affiche mal.}
+
+\begin{lstlisting}
+    rt_sem_broadcast(&barrier);
+\end{lstlisting}
+
+% \fig{0.6}{asset/tp/space_nok.png}
+
+\txt{La bonne solution est de libérer le sémaphore une fois par tâche avec \texttt{rt\_sem\_v(\&barrier)} :}
+
+\begin{lstlisting}
+    for (auto i = 0; i < 3; i++) rt_sem_v(&barrier);
+\end{lstlisting}
+
+% \fig{0.6}{asset/tp/space_ok.png}
+
+\duofig[cadre]{asset/tp/space_nok.png}{Avec \texttt{rt\_sem\_broadcast()}}{asset/tp/space_ok.png}{Avec \texttt{rt\_sem\_v()}}
+
+
+\txt{\question{4}Vu que la machine virtuel n'a qu'un seul cœur, le programme reste toujours bloqué à cause de la \texttt{task1}, en effet la celle-ci provoque une boucle infinie. Elle possède une priorité supérieur à celle de \texttt{task3}, elle monopolise donc le processeur empêchant la \texttt{task3} de s'exécuter.}
+
+\txt{Pour corriger cela, on fixe l'ensemble des priorités selon la règle \emph{rate monotonic} : plus la période d'une tâche est courte, plus sa priorité est élevée. Ce qui donne :}
+
+\begin{lstlisting}
+    rt_task_create(&task1, "th1", 0, 10, 0);
+    rt_task_create(&task2, "th2", 0, 12, 0);
+    rt_task_create(&task3, "th3", 0, 11, 0); // priorité 10 -> 11
+\end{lstlisting}
+
+\txt{Les priorités vérifient ainsi $P_1 < P_3 < P_2$.}
+
+\txt{\question{5}Une tâche périodique s'obtient en deux temps : il faut d'abord déclare sa période au début de son exécution avec \texttt{rt\_task\_set\_periodic()}, puis, dans sa boucle, il faut appeller \texttt{rt\_task\_wait\_period()} pour se bloquer jusqu'à la période suivante. Par exemple, pour une période d'une seconde :}
+
+\begin{lstlisting}
+    rt_task_set_periodic(NULL, 0, 1000000000);
+\end{lstlisting}
+
+\txt{Le premier argument (\texttt{NULL}) désigne la tâche courante, le deuxième l'instant du premier réveil et le troisième la période, exprimée en nanosecondes.}
+
+\txt{Dans le code d'origine, \texttt{task2} a une période de $10^{8}$~ns, soit 100~ms, et \texttt{task3} une période de $10^{9}$~ns, soit 1~s. Pour que la \texttt{task3} s'execute toutes les 250~ms, on remplace sa période par :}
+
+\begin{lstlisting}
+    rt_task_set_periodic(NULL, 0, 250000000);  // 250 ms
+\end{lstlisting}
+
+%utile ???
+\txt{La période de \texttt{task3} reste plus longue que celle de \texttt{task2} : les priorités choisies à la question précédente (règle \emph{rate monotonic}) restent donc valables.}
+
+
+\txt{\question{6}La variable partagée \texttt{cmpt} devrait rester dans une plage très étroite d'abord initialisé à 0 ; \texttt{task1} l'incrémente puis la décrémente aussitôt (écart de 0 ou +1), et \texttt{task2} alterne un \texttt{cmpt-{}-} et un \texttt{cmpt++} (écart de $-1$ ou 0). On s'attend donc à $-1 \leq \texttt{cmpt} \leq 1$.}
+
+\txt{À l'exécution, on observe que la valeur affichée par \texttt{task3} sort de cette plage et varie de façon aléatoire. Il s'avère que les opérations \texttt{cmpt++} et \texttt{cmpt-{}-} ne sont pas \emph{atomiques}. Comme \texttt{task2} est plus prioritaire, elle peut interrompre \texttt{task1}.}
+
+\txt{Ce problème classic se résout avec un mutex, qui impose qu'une seule tâche à la fois exécute la section critique. On protège la variable \texttt{cmpt}, dans \texttt{task1} et \texttt{task2} :}
+
+\begin{colonne}{0.46}
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+    // task1
+    for(int i = 0; i < 10000000000; i++){
+        rt_mutex_acquire(&mutex_cmpt, TM_INFINITE);
+        cmpt++;
+        cmpt--;
+        rt_mutex_release(&mutex_cmpt);
+    }
+    \end{lstlisting}
+\end{colonne}\hfill
+\begin{colonne}{0.49}
+    \begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
+    // task2
+    if (test){
+        test = 0;
+        rt_mutex_acquire(&mutex_cmpt, TM_INFINITE);
+        cmpt++;
+        rt_mutex_release(&mutex_cmpt);
+    } else {
+        test = 1;
+        rt_mutex_acquire(&mutex_cmpt, TM_INFINITE);
+        cmpt--;
+        rt_mutex_release(&mutex_cmpt);
+    }
+    \end{lstlisting}
+\end{colonne}
+
+\txt{Dans \texttt{task3}, on copie la valeur sous mutex puis on l'affiche en dehors de la section critique, pour ne pas garder le mutex pendant l'écriture sur le terminal, qui est lente :}
+
+\begin{lstlisting}
+    rt_mutex_acquire(&mutex_cmpt, TM_INFINITE);
+    int cmpt_copy = cmpt;
+    rt_mutex_release(&mutex_cmpt);
+
+    cout << cmpt_copy << endl;
+\end{lstlisting}
+
+\txt{Grâce a ces trois protections, la valeur affichée reste dans la plage : $-1 \leq \texttt{cmpt} \leq 1$.}
+
+
+\subsect{1.2 Mécanisme de synchronisation avec Xenomai}
+
+\txt{\question{1} D'après la documentation de l'API Alchemy de Xenomai, le mécanisme classique pour synchroniser des tâches est le sémaphore, il est représenté par la structure \texttt{RT\_SEM}. On le crée avec la fonction \texttt{rt\_sem\_create()}.}
+
+\txt{La tâche en attente appelle \texttt{rt\_sem\_p()} pour se bloquer jusqu'à l'arrivée du signal, tandis que la tâche émettrice appelle \texttt{rt\_sem\_v()} pour incrémenter le compteur du sémaphore et libérer l'exécution.}
+
+\txt{\question{2} Un \emph{Event Flag Group} (\texttt{RT\_EVENT}) est un autre mécanisme de synchronisation basé sur un champ de bits (32~bits). Contrairement à un sémaphore qui ne gère qu'un seul compteur global, chaque bit du masque peut représenter un événement indépendant. Cela permet à une tâche d'attendre plusieurs événements en simultané.}
+
+\txt{Pour synchroniser \texttt{task21} et \texttt{task22}, On peut alors utiliser un système de flag. La \texttt{task21} lèvera le flag lorsqu'il recevra le caractère "1", tandis que la \texttt{task22} sera en attente de ce flag.}
+
+\txt{\question{3} Pour réaliser le server on déclare d'abord une variable \texttt{RT\_EVENT} ainsi qu'une constante pour le masque d'événement. Ensuite, dans le \texttt{main}, on initialise l'event avec la fonction \texttt{rt\_event\_create()}.}
+
+\begin{lstlisting}[language=C++]
+    constexpr uint32_t EVT_L_RECEIVED = 0b1;
+    RT_EVENT ev_sync;
+
+    // Dans le main :
+    rt_event_create(&ev_sync, "ev_sync", 0, EV_FIFO);
+\end{lstlisting}
+
+\txt{On ajoute une boucle dans la tâche \texttt{task21} afin que le serveur reste actif même après la déconnexion d'un premier client. Lorsque le client envoie le caractère \texttt{1}, le serveur reçoit le message et signale l'événement :}
+
+\begin{lstlisting}[language=C++]
+    if (client_message[0] == '1') {
+        rt_event_signal(&ev_sync, EVT_L_RECEIVED);
+    }
+\end{lstlisting}
+
+\txt{Dans la tâche \texttt{task22}, on attend l'arrivée de l'événement avec \texttt{rt\_event\_wait()}. Une fois reçu on tâche affiche le logo du chat, on n'oublie pas de réinitialise le drapeau via \texttt{rt\_event\_clear()} pour ne pas afficher le chat en boucle :}
+
+\begin{lstlisting}[language=C++]
+    void print_cat(void *arg) {
+        unsigned int mask_r;
+        while (1) {
+            rt_event_wait(&ev_sync, EVT_L_RECEIVED, &mask_r, EV_ALL, TM_INFINITE);
+            rt_event_clear(&ev_sync, EVT_L_RECEIVED, nullptr);
+            cout << "    |\\__/,|   (`\\ " << endl;
+            cout << "  _.|o o  |_   ) )" << endl;
+            cout << "-(((---(((--------" << endl << flush;
+        }
+    }
+\end{lstlisting}

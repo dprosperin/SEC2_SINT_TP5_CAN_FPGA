@@ -1,0 +1,47 @@
+\sect{Configuration de la sensibilité de l'accéléromètre}\label{sec:sensi}
+
+\txt{Pour configurer la sensibilité de l'accéléromètre, on paramètre le champ \texttt{GLVL} du registre \texttt{Mode Control Register} décrit dans la table 5 de la datasheet (capture ci-dessous). On accède donc au registre à l'adresse \texttt{0x16}. Cette adresse est définie par la constante \texttt{ACCEL\_ADDR\_MODE\_CONTROL}.}
+
+\fig{0.75}{asset/tp2/mctrl_reg}
+
+
+\txt{On commence par créer une énumération avec les différentes valeurs possibles de sensibilité :}
+
+\begin{lstlisting}
+typedef enum {
+  GLVL_8G = 0b00,
+  GLVL_2G = 0b01,
+  GLVL_4G = 0b10
+} accel_glvl_reg_e;
+\end{lstlisting}
+
+\txt{Puis on crée une union du registre \texttt{Mode Control Register} pour permettre une modification des paramètres champ par champ :}
+
+\begin{lstlisting}
+typedef union {
+  uint8_t reg;
+
+  struct {
+    uint8_t mode : 2;
+    uint8_t glvl : 2;
+    uint8_t ston : 1;
+    uint8_t spi3w: 1;
+    uint8_t drpd : 1;
+  };
+} mode_control_reg_u;
+\end{lstlisting}
+
+\txt{Pour cela on utilise la fonction \texttt{lectureI2C} afin d'obtenir la valeur de base du registre, on modifie ensuite la valeur de la sensibilité \texttt{GLVL} puis on l'écrit dans le registre \texttt{Mode Control Register}.}
+
+\begin{lstlisting}
+void setSensibilite(accel_glvl_reg_e sensi)
+{
+  mode_control_reg_u mode_control_reg;
+
+  mode_control_reg.reg = lectureI2C(ACCEL_ID_SLAVE, ACCEL_ADDR_MODE_CONTROL);
+
+  mode_control_reg.glvl = (uint8_t)sensi;
+
+  ecritureI2C(ACCEL_ID_SLAVE, ACCEL_ADDR_MODE_CONTROL, mode_control_reg.reg);
+}
+\end{lstlisting}

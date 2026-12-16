@@ -1,0 +1,17 @@
+\newpage
+\sect{Spécifications et modélisation}\label{sec:modelisation}
+\subsect{3.1 Architecture logicielle de l'application (modèle AADL)}
+
+\txt{\question{1} Pour répondre à l'ensemble des contraintes du cahier des charges, l'architecture de l'application est découpée en cinq tâches temps réel, quatre ressources partagées protégées par mutex et trois événements de synchronisation, comme illustré sur le diagramme présenté à la page suivante.}
+
+\txt{L'ordonnancement repose sur une hiérarchie de priorités fixes cohérente avec la criticité et la périodicité de chaque traitement. La tâche apériodique \texttt{Network::receivedTask\_} possède la priorité la plus élevée (50) afin de traiter immédiatement les connexions réseau et la réception de la commande \texttt{"start"}. L'acquisition vidéo est assurée par la tâche apériodique \texttt{Aquisition::handleImgTask} (priorité 40), suivie de \texttt{Compute::diqueTask} (priorité 30) chargée du suivi rapide du disque. Le calcul plus lourd de la matrice de transformation est confié à \texttt{Compute::transformTask} (priorité 20), qui s'exécute en arrière-plan sans bloquer le suivi. Enfin, la tâche périodique \texttt{Affichage::displayTask} (période de $40\text{~ms}$, soit $25\text{~fps}$) reçoit la priorité la plus faible (10) car l'affichage graphique est moins critique que l'acquisition et le calcul.}
+
+\txt{La synchronisation entre ces tâches s'appuie sur trois événements distincts. À la réception de la chaîne \texttt{"start"}, \texttt{receivedTask\_} émet l'événement \texttt{clientStartEvent\_} pour déclencher simultanément l'acquisition, le calcul de la matrice et l'affichage. Une fois les quatre marqueurs détectés et la première matrice calculée, \texttt{transformTask} signale \texttt{transformEvent\_} afin de débloquer \texttt{diqueTask}. De même, \texttt{diqueTask} émet \texttt{transfImgEvent\_} dès qu'une première image transformée est prête, permettant à \texttt{displayTask} de basculer de l'affichage brut vers l'affichage transformé.}
+
+\txt{Les échanges de données entre tâches transitent par quatre ressources partagées : la dernière image brute capturée (\texttt{lastImg\_}), la structure contenant la matrice de transformation (\texttt{struct transform\_t}), la dernière image transformée (\texttt{lastTransfImg\_}) ainsi que le descripteur du socket client (\texttt{clientSock\_}) utilisé en écriture par plusieurs tâches. Chacune de ces ressources est encapsulée avec son propre mutex (\texttt{imgMutex\_}, \texttt{transformMutex\_}, \texttt{transfImgMutex\_} et \texttt{writeMutex\_}) configuré avec le protocole d'héritage de priorité (\texttt{Priority\_Inheritance}) afin d'éviter tout phénomène d'inversion de priorité.}
+
+\begin{paysage}
+    \figcase{0.9}{asset/tp/aadlDiagramV1.drawio.pdf}{Architecture logicielle temps réel modélisée en AADL (tâches, ports et données partagées)}
+\end{paysage}
+
+

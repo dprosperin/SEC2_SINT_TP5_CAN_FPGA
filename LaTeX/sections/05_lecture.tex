@@ -1,0 +1,26 @@
+\newpage
+\sect{Lecture d'un registre du composant}\label{sec:lecture}
+
+\txt{On cherche maintenant à lire la valeur d'un registre de l'accéléromètre. Le chronogramme suivant, extrait de la datasheet, explique la lecture d'un registre de l'accéléromètre.}
+
+\fig{0.9}{asset/tp2/chrono_lecture.png}
+
+\txt{Cette fois-ci, pour lire le registre, on envoie l'ID de l'esclave et on le met en mode écriture, il répond avec un ACK, on renvoie alors l'adresse du registre et l'esclave répond de nouveau un ACK, comme en écriture.}
+
+\txt{Après l'ACK de l'esclave, on renvoie alors son ID en lui précisant le mode lecture cette fois-ci. L'esclave répond un ACK et envoie la donnée demandée ; le maître confirme la bonne réception avec un NAK, puis termine la communication avec un bit de stop.}
+
+\begin{lstlisting}
+int8_t lectureI2C(uint8_t ID, uint8_t registre)
+{
+  int8_t c;
+  Wire.beginTransmission(ID);
+  Wire.write(registre);
+  Wire.endTransmission(false);
+  Wire.requestFrom(ID, 1);
+
+  while(Wire.available()){
+    c = Wire.read();
+  }
+  return c;
+}
+\end{lstlisting}

@@ -1,0 +1,8 @@
+\newpage
+\sectnonum{Conclusion}\label{sec:concl}
+
+\txt{Ce TP nous a permis de mettre en œuvre une communication I$^2$C à 400~kHz entre la carte Feather M0 Wifi et l'accéléromètre MMA7455L. À partir des chronogrammes de la datasheet, nous avons écrit deux fonctions génériques, \texttt{ecritureI2C} et \texttt{lectureI2C}, dont le bon fonctionnement a été vérifié à l'analyseur logique : chaque octet envoyé par le maître est acquitté par l'esclave (ACK), et la lecture se termine par un NAK du maître suivi d'un bit de stop.}
+
+\txt{Nous avons ensuite configuré le composant en modifiant le registre \texttt{Mode Control Register} (0x16) champ par champ grâce à des unions : \texttt{setSensibilite} règle la sensibilité (ici $\pm$2~g) et \texttt{setMode} passe le capteur en \texttt{MEASUREMENT\_MODE}. La fonction \texttt{isReady} surveille le bit \texttt{DRDY} du registre \texttt{STATUS} avant chaque lecture des registres 8 bits \texttt{XOUT8}, \texttt{YOUT8} et \texttt{ZOUT8}. Ces valeurs étant signées, elles sont interprétées en \texttt{int8\_t} puis divisées par 64 pour obtenir l'accélération en g : par exemple, la valeur \texttt{0xE2} relevée sur PulseView correspond à $-30$, soit environ $-0{,}47$~g, et \texttt{0xD4} correspond à $-44$, soit environ $-0{,}69$~g.}
+
+\txt{Les valeurs affichées sur l'écran LCD sont cohérentes avec l'orientation de la carte, et la visualisation 3D réalisée en bonus confirme ce comportement. Ce TP nous a ainsi permis de passer de la lecture d'une datasheet à une application fonctionnelle, en validant chaque étape à l'analyseur logique.}

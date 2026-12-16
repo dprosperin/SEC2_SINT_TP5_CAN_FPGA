@@ -1,0 +1,63 @@
+\newpage
+\sect{Caractérisation de l'application} \label{sec:Caractérisation}
+\subsect{2.1 Mesure des temps d'exécution de la chaîne de traitement}
+
+
+\txt{\question{1} Le programme \texttt{testCam.cpp} execute de manière sequentielle toute la chaîne de traitement et mesure la durée de chaque bloc. Chaque mesure encadre un traitement avec deux appels à \texttt{measureTime()}, puis \texttt{updateStats()} met à jour la moyenne, le minimum et le maximum.}
+ 
+\txt{À la fin de la vidéo, cinq lignes s'affichent. En suivant l'ordre des appels à la fonction \texttt{printStats()}, on les associe aux blocs de la chaîne de traitement :}
+ 
+
+\begin{colonne}{0.51}
+   \begin{tableau}{|c|l|X|}
+        Ligne & Fonction mesurée              & Bloc de traitement \\
+        1     & \texttt{cap >> inputImg}      & Acquisition d'une image \\
+        2     & \texttt{detectMarkers()}      & Localisation des marqueurs \\
+        3     & \texttt{computeTransform()}   & Mise à jour de la matrice de transformation \\
+        4     & \texttt{warpPerspective()}    & Transformation de l'image \\
+        5     & \texttt{findDiskCenter()}     & Localisation du disque \\
+    \end{tableau}
+    \end{colonne}\hfill
+\begin{colonne}{0.47}
+    \begin{lstlisting}[language=C++, basicstyle=\ttfamily\footnotesize]
+
+
+    printStats(statsCapture);          // (1)
+    printStats(statsMarkers);          // (2)
+    printStats(statsComputeTransform); // (3)
+    printStats(statsApplyTransform);   // (4)
+    printStats(statsFindCenter);       // (5)
+    
+    \end{lstlisting}
+\end{colonne}
+
+\vspace{3mm}
+ 
+\txt{On remarque que le nombre d'échantillons diffère d'une ligne à l'autre, Cela s'explique car la matrice de transformation n'est calculée que lorsque les quatre marqueurs sont détectés, de même les blocs 4 et 5 ne s'exécutent que si une première matrice a déjà été calculée.}
+ 
+\txt{On relève les durées sur les différentes vidéos. Chaque case indique la durée moyenne, puis la durée maximale entre parenthèses, en millisecondes :}
+ 
+\begin{tableau}{|l|*{8}{X[c]|}}
+    \SetCell[r=2]{l} Bloc (ms) & \SetCell[c=2]{c} 60fps3 & & \SetCell[c=2]{c} 60fps5 & & \SetCell[c=2]{c} 60fps6 & & \SetCell[c=2]{c} 60fps7 & \\
+                       & Moy.  & Max.  & Moy.  & Max.  & Moy.  & Max.  & Moy.  & Max.  \\
+    (1) Acquisition    & 2,04  & 9,95  & 2,25  & 10,56 & 2,24  & 12,71 & 2,35  & 11,57 \\
+    (2) Marqueurs      & 6,47  & 12,53 & 5,66  & 10,60 & 5,60  & 12,26 & 5,83  & 11,78 \\
+    (3) Matrice        & 0,007 & 0,074 & 0,007 & 0,049 & 0,005 & 0,012 & 0,007 & 0,120 \\
+    (4) Transformation & 1,97  & 3,72  & 2,20  & 4,03  & 2,20  & 4,05  & 2,24  & 4,35  \\
+    (5) Disque         & 1,63  & 2,63  & 1,38  & 3,20  & 1,28  & 2,95  & 1,36  & 3,00  \\
+\end{tableau}
+
+\txt{\question{2} La durée de traitement d'une image correspond a la somme des cinq durées, de plus on en déduit facilemet ça fréquence en calculant son inverse, $f = 1/T$. On fait alors ce calcul avec les moyennes, puis avec les maxima :}
+
+\begin{tableau}{|l|*{4}{X[c]|}}
+                            & 60fps3 & 60fps5 & 60fps6 & 60fps7 \\
+    Somme des moyennes (ms) & 12,1   & 11,5   & 11,3   & 11,8   \\
+    Somme des maxima (ms)   & 28,9   & 28,4   & 32,0   & 30,8   \\
+    Fréquence (frames/s)    & 83     & 87     & 88     & 85     \\
+    Fréquence (frames/s)    & 35     & 35     & 31     & 32     \\
+\end{tableau}
+
+\txt{On constate alors que l'ordinateur utilisé est en moyenne assez puissant pour traité les vidéos. Cependant si on prend en compte les maxima on observe alors des ralenticement}
+ 
+\txt{À noté que cette estimation est pessimiste, car les maxima ne se produisent pas forcément sur la même image. Elle ne constitue pas non plus un WCET, puisqu'il s'agit seulement des plus grandes valeurs observées.}
+ 
