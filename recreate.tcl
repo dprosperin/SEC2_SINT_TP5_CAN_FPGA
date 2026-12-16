@@ -16,14 +16,17 @@ set_property simulator_language VHDL [current_project]
 
 # Sources de conception
 add_files -norecurse [glob $origin_dir/src/*.vhd]
-set_property top source_file [get_filesets sources_1]
+set_property top base_temps [get_filesets sources_1]
 
 # Contraintes (Basys3)
 add_files -fileset constrs_1 -norecurse $origin_dir/constr/Basys3_Master.xdc
 
 # Testbenches
 add_files -fileset sim_1 -norecurse [glob $origin_dir/sim/*.vhd]
-set_property top test_bench [get_filesets sim_1]
+set_property top testbench_base_temps [get_filesets sim_1]
+
+# Tous les fichiers VHDL en VHDL-2008 (process(all), etc.)
+set_property file_type {VHDL 2008} [get_files *.vhd]
 
 update_compile_order -fileset sources_1
 update_compile_order -fileset sim_1
