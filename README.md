@@ -1,4 +1,15 @@
 # TP5 : SINT CAN FPGA
+
+## Compilation testbench
+
+
+```bash
+mkdir -p sim/build
+ghdl -a --std=08 --workdir=sim/build src/blink.vhd sim/testbench_blink.vhd
+ghdl -e --std=08 --workdir=sim/build -o sim/build/testbench_blink testbench_blink
+./sim/build/testbench_blink --fst=sim/build/sim.fst --stop-time=5us
+```
+
 ## 3.2 Simulation du diviseur d'horloge
 
 ### 1- Horloge avec une période de 10ns 
