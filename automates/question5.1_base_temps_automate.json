@@ -1,0 +1,372 @@
+{
+  "schemaVersion": "0.3",
+  "components": [
+    {
+      "name": "blink",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "led0",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "count",
+          "type": "uint<26>",
+          "reset": "0"
+        }
+      ],
+      "initialState": "LEDBas",
+      "states": [
+        {
+          "name": "LEDBas",
+          "outputs": {
+            "led0": "0"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDBas",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "LEDHaut",
+          "outputs": {
+            "led0": "1"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDHaut",
+              "actions": []
+            }
+          ]
+        }
+      ],
+      "params": [
+        {
+          "name": "HALF_PERIOD",
+          "default": 50000000
+        }
+      ]
+    },
+    {
+      "name": "base_temps",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "bit_tick",
+          "direction": "out",
+          "type": "bit"
+        },
+        {
+          "name": "bit_sample",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "count",
+          "type": "uint<10>",
+          "reset": "0"
+        }
+      ],
+      "initialState": "tick1",
+      "states": [
+        {
+          "name": "tick1",
+          "outputs": {
+            "bit_tick": "1",
+            "bit_sample": "0"
+          },
+          "transitions": [
+            {
+              "when": "count >= TICK_HAUT",
+              "to": "tick0",
+              "actions": []
+            },
+            {
+              "when": "count < TICK_HAUT",
+              "to": "tick1",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "tick1",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "tick0",
+          "transitions": [
+            {
+              "when": "count < TICK_BAS",
+              "to": "tick0",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "count >= TICK_BAS",
+              "to": "sample1",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "tick0",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "0"
+          }
+        },
+        {
+          "name": "sample1",
+          "transitions": [
+            {
+              "when": "count < SAMPLE_HAUT",
+              "to": "sample1",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "count >= SAMPLE_HAUT",
+              "to": "sample0",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "sample1",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "1"
+          }
+        },
+        {
+          "name": "sample0",
+          "transitions": [
+            {
+              "when": "count >= SAMPLE_BAS",
+              "to": "tick1",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < SAMPLE_BAS",
+              "to": "sample0",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "sample0",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "0"
+          }
+        }
+      ],
+      "params": [
+        {
+          "name": "TICK_HAUT",
+          "default": 100
+        },
+        {
+          "name": "TICK_BAS",
+          "default": 400
+        },
+        {
+          "name": "SAMPLE_HAUT",
+          "default": 500
+        },
+        {
+          "name": "SAMPLE_BAS",
+          "default": 800
+        }
+      ]
+    }
+  ],
+  "tests": [],
+  "diagram": {
+    "version": 1,
+    "fsm": {
+      "blink": {
+        "states": {
+          "LEDBas": {
+            "id": "atv_125wgz8ft",
+            "x": 80,
+            "y": 100
+          },
+          "LEDHaut": {
+            "id": "atv_d0hj9ooud",
+            "x": 300,
+            "y": 105
+          }
+        },
+        "transitions": {
+          "LEDBas": [
+            {
+              "id": "atv_qj6t0qgik"
+            },
+            {
+              "id": "atv_xctr1jh4g"
+            },
+            {
+              "id": "atv_7ovlt4c1d"
+            }
+          ],
+          "LEDHaut": [
+            {
+              "id": "atv_c3rr8lm9j"
+            },
+            {
+              "id": "atv_wd6trhga2",
+              "labelDx": 39,
+              "labelDy": -21
+            },
+            {
+              "id": "atv_ym844vcgf"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 103.13724170631251,
+          "y": 163.9294127071771,
+          "zoom": 1.9969159657079265
+        }
+      },
+      "base_temps": {
+        "states": {
+          "tick1": {
+            "id": "atv_wg14l3n6m",
+            "x": -120,
+            "y": 60
+          },
+          "tick0": {
+            "id": "atv_8dh09z5jh",
+            "x": 150,
+            "y": 60
+          },
+          "sample1": {
+            "id": "atv_ziicgoebo",
+            "x": 150,
+            "y": 330
+          },
+          "sample0": {
+            "id": "atv_k6dgrw207",
+            "x": -120,
+            "y": 330
+          }
+        },
+        "transitions": {
+          "tick1": [
+            {
+              "id": "atv_sg85i2obq"
+            },
+            {
+              "id": "atv_wcv51e5o9"
+            },
+            {
+              "id": "atv_v5e5t0q9f"
+            }
+          ],
+          "tick0": [
+            {
+              "id": "atv_67sxsstox",
+              "labelDx": 27,
+              "labelDy": -6
+            },
+            {
+              "id": "atv_0gxusdtq3"
+            },
+            {
+              "id": "atv_q0rj3dzud"
+            }
+          ],
+          "sample1": [
+            {
+              "id": "atv_x1edb2pkz",
+              "labelDx": 55,
+              "labelDy": 15
+            },
+            {
+              "id": "atv_dwuodtwn6"
+            },
+            {
+              "id": "atv_3y8h6fyuw"
+            }
+          ],
+          "sample0": [
+            {
+              "id": "atv_1uvmh0hrw",
+              "labelDx": -79,
+              "labelDy": 9
+            },
+            {
+              "id": "atv_abqfcshgm"
+            },
+            {
+              "id": "atv_5pvgltrs4"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 789.5171251341401,
+          "y": 263.9477670797554,
+          "zoom": 0.9942460250843449
+        }
+      }
+    }
+  }
+}
