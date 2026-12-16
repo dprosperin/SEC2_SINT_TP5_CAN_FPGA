@@ -11,7 +11,7 @@ architecture Behavioral of testbench_blink is
     signal led0_tb : std_logic;
 begin
     blink : entity work.blink
-     generic map (HALF_PERIOD => 50)
+     generic map (HALF_PERIOD => 50000000)
         port map (
                reset => reset_tb,
                clock => clock_tb,
