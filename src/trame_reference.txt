@@ -1,0 +1,15 @@
+TP 5 SINT -- Trame CAN standard de reference
+
+Identifiant (11 bits) : 0x014
+DLC                  : 1 octet
+Donnee                : 0x01
+CRC-15 (non stuffe)   : 0x7753
+Debit nominal         : 125 kbit/s
+Horloge de la Basys 3 : 100 MHz
+
+Bits physiques, de SOF a l'intermission incluse, avec bit-stuffing (58 bits) :
+0000010010100000100010000010011110111010100111111111111111
+
+Les champs avant insertion comptent 55 bits, intermission comprise.
+Le CRC porte sur les 27 bits logiques SOF -> fin de donnee.
+EOF et intermission ne sont pas inclus dans le champ CRC ni dans le stuffing.
