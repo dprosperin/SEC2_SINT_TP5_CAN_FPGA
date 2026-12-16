@@ -3,11 +3,18 @@
 ## Compilation testbench
 
 
-```bash
+<!-- ```bash
+rm -rf sim/build
 mkdir -p sim/build
 ghdl -a --std=08 --workdir=sim/build src/blink.vhd sim/testbench_blink.vhd
 ghdl -e --std=08 --workdir=sim/build -o sim/build/testbench_blink testbench_blink
-./sim/build/testbench_blink --fst=sim/build/sim.fst --stop-time=5us
+./sim/build/testbench_blink --read-wave-opt=sim/wave.opt --fst=sim/build/sim.fst --stop-time=1100ms
+``` -->
+
+
+```bash
+    cmod +x ./sim/vivado_sim.sh
+    ./vivado
 ```
 
 ## 3.2 Simulation du diviseur d'horloge

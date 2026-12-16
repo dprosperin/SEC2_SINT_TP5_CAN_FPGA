@@ -39,6 +39,8 @@ usage_statistics_webtalk.*
 
 # Simulation GHDL (scripts/simu.sh)
 build/
+build/
+
 *.ghw
 *.vcd
 work-obj*.cf
