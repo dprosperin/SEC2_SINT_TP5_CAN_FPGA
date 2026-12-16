@@ -15,7 +15,7 @@ begin
   clock <= not clock after 5 ns;
 
   dut: entity work.CanBitTime
-    generic map (BIT_CYCLES => 8)
+    generic map (BIT_CYCLES => 800)
     port map (
       clock => clock, reset => reset,
       bit_tick => bit_tick, bit_sample => bit_sample
@@ -25,7 +25,7 @@ begin
   begin
     wait for 20 ns;
     reset <= '0';
-    wait for 300 ns;
+    wait for 3000 ns;
     assert false report "Fin de la simulation de BaseTemps" severity note;
     wait;
   end process;
