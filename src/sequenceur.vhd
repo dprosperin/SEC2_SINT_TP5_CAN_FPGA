@@ -35,7 +35,7 @@ architecture rtl of Sequenceur is
   signal dataIn_save, atv_next_dataIn_save : unsigned((64) - 1 downto 0) := to_unsigned(0, 64);
   signal id_save, atv_next_id_save : unsigned((11) - 1 downto 0) := to_unsigned(20, 11);
   signal i, atv_next_i : unsigned((7) - 1 downto 0) := to_unsigned(0, 7);
-  signal crc_seq_save, atv_next_crc_seq_save : unsigned((15) - 1 downto 0) := 15x"7753";
+  signal crc_seq_save, atv_next_crc_seq_save : unsigned((15) - 1 downto 0) := to_unsigned(30547, 15);
 begin
   atv_registers: process(clock, reset)
   begin
@@ -45,7 +45,7 @@ begin
       dataIn_save <= to_unsigned(0, dataIn_save'length);
       id_save <= to_unsigned(20, id_save'length);
       i <= to_unsigned(0, i'length);
-      crc_seq_save <= 15x"7753";
+      crc_seq_save <= to_unsigned(30547, crc_seq_save'length);
     elsif rising_edge(clock) then
       atv_state <= atv_next_state;
       dlc_save <= atv_next_dlc_save;
@@ -71,9 +71,7 @@ begin
     atv_tmp_crc_seq_save := crc_seq_save;
     case atv_state is
       when IDLE =>
-        if ((start = '1') and ((dlc = to_unsigned(0, dlc'length)) or (dataIn = to_unsigned(0, dlc'length)))) then
-          atv_next_state <= IDLE;
-        elsif ((start = '1') and (dlc < to_unsigned(NINE, dlc'length))) then
+        if ((start = '1') and (dlc < to_unsigned(NINE, dlc'length))) then
           atv_next_state <= SOF;
           atv_tmp_dataIn_save := dataIn;
           atv_tmp_dlc_save := dlc;
@@ -113,9 +111,12 @@ begin
         if (((i > to_unsigned(0, i'length)) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= DLC_state;
           atv_tmp_i := (atv_tmp_i - to_unsigned(1, atv_tmp_i'length));
-        elsif (((i = to_unsigned(0, i'length)) and (bit_tick = '1')) and (inReady = '1')) then
+        elsif ((((i = to_unsigned(0, i'length)) and (dlc_save > to_unsigned(0, i'length))) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= DATA;
           atv_tmp_i := shift_left(resize(dlc_save, atv_tmp_i'length), 3) - 1;
+        elsif ((((i = to_unsigned(0, i'length)) and (dlc_save = to_unsigned(0, i'length))) and (bit_tick = '1')) and (inReady = '1')) then
+          atv_next_state <= CRC_SEQ;
+          atv_tmp_i := to_unsigned(FOURTEEN, atv_tmp_i'length);
         else
           atv_next_state <= DLC_state;
         end if;

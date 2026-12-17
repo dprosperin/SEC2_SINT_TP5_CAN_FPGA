@@ -67,8 +67,81 @@ begin
     wait until rising_edge(clock_tb);
     start_tb <= '0';
 
-    -- 55 bits x 100 ns = 5,5 us : on attend un peu plus
-    wait for 7 us;
+    -- Cas dlc = 0
+    -- Pas de DATA produite, on passe directement aux CRC
+    -- SOF ID            RTR IDE r0 DLC    DATA  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
+    --  0  000'0001'0100  0   0   0  0001    X   111'0111'0101'0011    1      11   1111111   111
+    wait for 500 us;
+    reset_tb <= '0';
+    inReady_tb <= '1';
+
+    -- Trame de référence : DLC = 0, donnée 0
+    dlc_tb    <= to_unsigned(0, 8);
+    dataIn_tb <= (others => '0');
+
+    -- Impulsion start d'un cycle d'horloge
+    wait until rising_edge(clock_tb);
+    start_tb <= '1';
+    wait until rising_edge(clock_tb);
+    start_tb <= '0';
+
+    -- Cas dlc > 8
+    -- Start ignoré
+    wait for 500 us;
+    reset_tb <= '0';
+    inReady_tb <= '1';
+
+    -- Trame de référence : DLC = 9, donnée 0
+    dlc_tb    <= to_unsigned(9, 8);
+    dataIn_tb <= (others => '0');
+
+    -- Impulsion start d'un cycle d'horloge
+    wait until rising_edge(clock_tb);
+    start_tb <= '1';
+    wait until rising_edge(clock_tb);
+    start_tb <= '0';
+
+
+    -- Cas dlc = 2
+    -- SOF ID            RTR IDE r0 DLC    DATA                  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
+    --  0  000'0001'0100  0   0   0  0010  1010'0101'0011'1100   111'0111'0101'0011    1      11   1111111   111
+    wait for 500 us;
+    reset_tb <= '0';
+    inReady_tb <= '1';
+
+    -- Trame de référence : DLC = 2, donnée 0xA53C
+    dlc_tb    <= to_unsigned(2, 8);
+    dataIn_tb <= 64x"A53C";
+
+    -- Impulsion start d'un cycle d'horloge
+    wait until rising_edge(clock_tb);
+    start_tb <= '1';
+    wait until rising_edge(clock_tb);
+    start_tb <= '0';
+
+    -- Modification de dataIn après le start
+    -- SOF ID            RTR IDE r0 DLC    DATA                  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
+    --  0  000'0001'0100  0   0   0  0010  1010'0101'0011'1100   111'0111'0101'0011    1      11   1111111   111
+    wait for 500 us;
+    reset_tb <= '0';
+    inReady_tb <= '1';
+
+    -- Trame de référence : DLC = 2, donnée 0xA53C
+    dlc_tb    <= to_unsigned(2, 8);
+    dataIn_tb <= 64x"A53C";
+
+
+    -- Impulsion start d'un cycle d'horloge
+    wait until rising_edge(clock_tb);
+    start_tb <= '1';
+    wait until rising_edge(clock_tb);
+    start_tb <= '0';
+
+    wait for 200 us;
+    dataIn_tb <= 64x"A53D";
+
+
+    wait for 14 us;
     assert false report "Fin de la simulation du Sequenceur" severity note;
     wait;
   end process;

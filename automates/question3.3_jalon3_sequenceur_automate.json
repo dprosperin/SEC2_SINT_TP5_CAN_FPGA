@@ -441,11 +441,6 @@
           },
           "transitions": [
             {
-              "when": "(start == 1) && ((dlc == 0) || (dataIn == 0))",
-              "to": "IDLE",
-              "actions": []
-            },
-            {
               "when": "(start == 1) && (dlc < NINE)",
               "to": "SOF",
               "actions": [
@@ -498,7 +493,7 @@
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "RTR",
               "actions": [
                 "i := TWO"
@@ -527,7 +522,7 @@
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "DLC_state",
               "actions": [
                 "i := THREE"
@@ -556,10 +551,17 @@
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) && (dlc_save>0) && (bit_tick == 1) && (inReady == 1)",
               "to": "DATA",
               "actions": [
                 "i := SIXTY_THREE"
+              ]
+            },
+            {
+              "when": "(i == 0) && (dlc_save==0) && (bit_tick == 1) && (inReady == 1)",
+              "to": "CRC_SEQ",
+              "actions": [
+                "i := FOURTEEN"
               ]
             },
             {
@@ -578,14 +580,14 @@
           "name": "DATA",
           "transitions": [
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) &&  (bit_tick == 1) && (inReady == 1)",
               "to": "CRC_SEQ",
               "actions": [
                 "i := FOURTEEN"
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1) && (i > 0)",
+              "when": "(i > 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "DATA",
               "actions": [
                 "i := i - 1"
@@ -614,7 +616,7 @@
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) &&  (bit_tick == 1) && (inReady == 1)",
               "to": "CRC_DEL",
               "actions": []
             },
@@ -663,7 +665,7 @@
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) &&  (bit_tick == 1) && (inReady == 1)",
               "to": "EOF",
               "actions": [
                 "i := SIX"
@@ -685,14 +687,14 @@
           "name": "EOF",
           "transitions": [
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i > 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "EOF",
               "actions": [
                 "i:= i - 1"
               ]
             },
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "INT",
               "actions": [
                 "i := TWO"
@@ -714,7 +716,7 @@
           "name": "INT",
           "transitions": [
             {
-              "when": "(bit_tick == 1) && (inReady == 1)",
+              "when": "(i == 0) &&  (bit_tick == 1) && (inReady == 1)",
               "to": "IDLE",
               "actions": []
             },
@@ -773,7 +775,7 @@
         },
         {
           "name": "SIX",
-          "default": 2
+          "default": 6
         }
       ]
     }
@@ -965,27 +967,27 @@
           ]
         },
         "viewport": {
-          "x": 392.62510417257465,
-          "y": 203.74270983357803,
-          "zoom": 1.2608310770583009
+          "x": 294.01010041510733,
+          "y": 16.16794596184775,
+          "zoom": 0.972654947412285
         }
       },
       "Sequenceur": {
         "states": {
           "IDLE": {
             "id": "atv_hbw0wh77l",
-            "x": -390,
-            "y": -180
+            "x": -195,
+            "y": -105
           },
           "SOF": {
             "id": "atv_ty52h28rz",
-            "x": -60,
-            "y": -420
+            "x": 0,
+            "y": -240
           },
           "ID": {
             "id": "atv_25qow2xym",
-            "x": 255,
-            "y": -420
+            "x": 270,
+            "y": -300
           },
           "RTR": {
             "id": "atv_h1ld3ve1i",
@@ -994,13 +996,13 @@
           },
           "DLC_state": {
             "id": "atv_97hwpgt7w",
-            "x": 720,
-            "y": 45
+            "x": 675,
+            "y": 75
           },
           "DATA": {
             "id": "atv_91kxomd5c",
-            "x": 660,
-            "y": 315
+            "x": 795,
+            "y": 375
           },
           "CRC_SEQ": {
             "id": "atv_6l84z9783",
@@ -1009,34 +1011,31 @@
           },
           "CRC_DEL": {
             "id": "atv_t4d6463pp",
-            "x": 180,
-            "y": 540
+            "x": 240,
+            "y": 495
           },
           "ACK": {
             "id": "atv_fk6q79ehm",
-            "x": -75,
-            "y": 540
+            "x": 15,
+            "y": 480
           },
           "EOF": {
             "id": "atv_lz8b8n559",
-            "x": -360,
-            "y": 360
+            "x": -180,
+            "y": 330
           },
           "INT": {
             "id": "atv_b2rxnp7z0",
-            "x": -540,
-            "y": 60
+            "x": -255,
+            "y": 120
           }
         },
         "transitions": {
           "IDLE": [
             {
-              "id": "atv_gqfmppdbj"
-            },
-            {
               "id": "atv_xqfcdu2p1",
-              "labelDx": -68,
-              "labelDy": -65
+              "labelDx": -84,
+              "labelDy": -29
             },
             {
               "id": "atv_0yap4yuhi"
@@ -1065,8 +1064,8 @@
             },
             {
               "id": "atv_pe4u2mben",
-              "labelDx": -3,
-              "labelDy": 28
+              "labelDx": -49,
+              "labelDy": 102
             },
             {
               "id": "atv_pggcsieao"
@@ -1099,6 +1098,11 @@
               "labelDy": 4
             },
             {
+              "id": "atv_rukor1l9u",
+              "labelDx": -40,
+              "labelDy": -46
+            },
+            {
               "id": "atv_pb526p2bb"
             }
           ],
@@ -1109,7 +1113,9 @@
               "labelDy": -27
             },
             {
-              "id": "atv_jo0z18r4k"
+              "id": "atv_jo0z18r4k",
+              "labelDx": 73,
+              "labelDy": 2
             },
             {
               "id": "atv_b2j57e99s"
@@ -1123,8 +1129,8 @@
             },
             {
               "id": "atv_prjq24bz4",
-              "labelDx": 17,
-              "labelDy": 58
+              "labelDx": 16,
+              "labelDy": 90
             },
             {
               "id": "atv_m4w0olamh"
@@ -1148,8 +1154,8 @@
             },
             {
               "id": "atv_ulgjj8n8k",
-              "labelDx": 60,
-              "labelDy": -22
+              "labelDx": 151,
+              "labelDy": -47
             },
             {
               "id": "atv_uewdk99mz"
@@ -1185,9 +1191,9 @@
           ]
         },
         "viewport": {
-          "x": 339.10708404221316,
-          "y": 355.9929560563395,
-          "zoom": 0.5
+          "x": 262.5850709452599,
+          "y": 290.4410583840436,
+          "zoom": 0.6946581070333793
         }
       }
     }

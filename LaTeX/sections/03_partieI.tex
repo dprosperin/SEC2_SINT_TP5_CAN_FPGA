@@ -166,3 +166,118 @@ if reset = '1' then
 
 \txt{Sur le chronogramme, l'émission va de 17,985~µs à 481,985~µs, soit exactement 464~µs.}
 
+
+% ---------------------------------------------------------------------
+\newpage
+\subsect{3.3 Jalon 3 -- Générer les champs d'une trame avec une longueur variable}
+
+\txt{On construit maintenant la trame champ par champ. L'identifiant reste \texttt{0x14}, le CRC reste constant (\texttt{0x7753}) et il n'y a pas encore de stuffing.}
+
+\txt{\question{1} \textbf{Concevoir les phases.} On a d'abord dessiné l'automate au tableau, puis on l'a saisi dans AutomataToVHDL.}
+
+\begin{center}
+    \figcase[cadre]{0.4}{../images/question3.3_jalon3_sequenceur_automate_tableau.jpg}{Première version de l'automate \texttt{Sequenceur}, dessinée au tableau}
+\end{center}
+
+\txt{L'automate \texttt{Sequenceur} est un automate de Moore. Il a un état de repos et un état par champ de la trame :}
+
+\begin{tableau}{|l|c|X|c|c|}
+    État & Bits & Bit produit (\texttt{logicalBit}) & \texttt{logicalValid} & \texttt{stuffEnable} \\
+    \texttt{IDLE} & -- & 0 & 0 & 0 \\
+    \texttt{SOF} & 1 & 0 & 1 & 1 \\
+    \texttt{ID} & 11 & \texttt{id\_save[i]}, \texttt{i} de 10 à 0 & 1 & 1 \\
+    \texttt{RTR} (RTR, IDE, r0) & 3 & 0, \texttt{i} de 2 à 0 & 1 & 1 \\
+    \texttt{DLC\_state} & 4 & \texttt{dlc\_save[i]}, \texttt{i} de 3 à 0 & 1 & 1 \\
+    \texttt{DATA} & $8 \times dlc$ & \texttt{dataIn\_save[i]}, \texttt{i} de $8 \times dlc - 1$ à 0 & 1 & 1 \\
+    \texttt{CRC\_SEQ} & 15 & \texttt{crc\_seq\_save[i]}, \texttt{i} de 14 à 0 & 1 & 1 \\
+    \texttt{CRC\_DEL} & 1 & 1 & 1 & 0 \\
+    \texttt{ACK} & 2 & 1, \texttt{i} de 1 à 0 & 1 & 0 \\
+    \texttt{EOF} & 7 & 1, \texttt{i} de 6 à 0 & 1 & 0 \\
+    \texttt{INT} & 3 & 1, \texttt{i} de 2 à 0 & 1 & 0 \\
+\end{tableau}
+
+\txt{Le total vaut $1 + 11 + 3 + 4 + 8 \times dlc + 15 + 1 + 2 + 7 + 3 = 47 + 8 \times dlc$ bits.}
+
+\txt{\textbf{Registres.}}
+
+\begin{liste}
+    \item \texttt{dlc\_save : uint<8>} et \texttt{dataIn\_save : uint<64>} : copies de \texttt{dlc} et \texttt{dataIn}, chargées à la commande \texttt{start}.
+    \item \texttt{id\_save : uint<11>} : identifiant, initialisé à 20 (\texttt{0x14}).
+    \item \texttt{crc\_seq\_save : uint<15>} : CRC provisoire, initialisé à 30547 (\texttt{0x7753}).
+    \item \texttt{i : uint<7>} : un seul compteur de position, réutilisé dans chaque champ. Il est rechargé à l'entrée de chaque état, puis décrémenté jusqu'à 0. Il doit atteindre 63 (64 bits de données) : 7 bits suffisent.
+\end{liste}
+
+\txt{Au lieu d'un compteur d'octets et d'un compteur de bits, on compte directement les $8 \times dlc$ bits de données avec \texttt{i}. La fin des données est atteinte quand \texttt{i = 0}.}
+
+\begin{center}
+    \figcase[cadre]{0.85}{../images/question3.3_jalon3_sequenceur_automate.png}{Automate \texttt{Sequenceur} (\texttt{automates/question3.3\_jalon3\_sequenceur\_automate.json})}
+\end{center}
+
+\txt{\question{2} \textbf{Longueurs limites.}}
+
+\begin{liste}
+    \item \texttt{dlc = 0} : à la fin du DLC, une transition va directement de \texttt{DLC\_state} à \texttt{CRC\_SEQ}, avec \texttt{i := 14}. Aucun bit de données n'est produit.
+    \item \texttt{dlc = 8} : \texttt{i} part de $8 \times 8 - 1 = 63$. Les 64 bits sont émis.
+    \item \texttt{dlc > 8} : la transition \texttt{IDLE} $\rightarrow$ \texttt{SOF} est gardée par \texttt{start = 1 \&\& dlc < NINE}. Sinon, on reste dans \texttt{IDLE} : la commande est ignorée.
+\end{liste}
+
+\txt{\question{3} \textbf{Avancement.} Toutes les transitions entre bits sont gardées par \texttt{bit\_tick = 1 \&\& inReady = 1}. Sinon, l'état et \texttt{i} ne changent pas : le bit courant est maintenu. L'entrée \texttt{start} n'est testée que dans \texttt{IDLE}. Pour ce jalon, \texttt{inReady} est fixé à 1 dans le testbench.}
+
+\txt{\question{4} \textbf{Sorties.} \texttt{logicalValid} vaut 1 dans tous les états sauf \texttt{IDLE}. \texttt{stuffEnable} vaut 1 de \texttt{SOF} à \texttt{CRC\_SEQ}, puis 0 pour les délimiteurs et les bits de fin (voir le tableau ci-dessus). Les 15 bits du CRC sont émis du poids fort (\texttt{i = 14}) vers le poids faible (\texttt{i = 0}).}
+
+\txt{\question{5} \textbf{Vérifier.} \textbf{Testbench \texttt{tb\_Sequenceur}.} Il instancie \texttt{CanBitTime} (\texttt{BIT\_CYCLES = 800}) et \texttt{Sequenceur}. \texttt{inReady} est fixé à 1. Le \texttt{reset} dure 100~ns. Chaque \texttt{start} est une impulsion d'un cycle d'horloge. Les tests sont espacés de 500~µs :}
+
+\begin{tableau}{|c|X[2]|X[3]|}
+    Test & Stimulus & Résultat attendu \\
+    1 & \texttt{dlc = 1}, \texttt{dataIn = 0x01} & 55 bits, trame de référence \\
+    2 & \texttt{dlc = 0}, \texttt{dataIn = 0} & 47 bits, pas d'état \texttt{DATA} \\
+    3 & \texttt{dlc = 9} & \texttt{start} ignoré, on reste dans \texttt{IDLE} \\
+    4 & \texttt{dlc = 2}, \texttt{dataIn = 0xA53C} & 63 bits, données \texttt{10100101 00111100} \\
+    5 & Comme le test 4, puis \texttt{dataIn = 0xA53D} 200~µs après \texttt{start} & La trame émise reste celle de \texttt{0xA53C} \\
+\end{tableau}
+
+\begin{center}
+    \figcase[cadre]{1}{../images/question3.3_jalon3_tb_sequenceur.png}{Chronogramme de \texttt{tb\_Sequenceur} : les cinq tests, avec l'état courant \texttt{atv\_state}}
+\end{center}
+
+\txt{\textbf{Résultats.} On vérifie sur le chronogramme l'enchaînement des états (\texttt{atv\_state}), les registres et la durée de chaque trame.}
+
+\begin{liste}
+    \item Test 1 (\texttt{dlc = 1}) : la trame part à 0,115~µs. \texttt{logicalValid} retombe vers 440~µs, soit $55 \times 8$~µs. \texttt{stuffEnable} retombe à la fin de \texttt{CRC\_SEQ}.
+    \item Test 2 (\texttt{dlc = 0}) : la trame va de 500,135~µs à 872,095~µs, soit 371,96~µs. Cela fait 46 bits complets ($368$~µs) plus le SOF, plus court (3,96~µs) : 47 bits au total. L'état \texttt{DATA} n'apparaît pas : on passe de \texttt{DLC\_state} à \texttt{CRC\_SEQ}.
+    \item Test 3 (\texttt{dlc = 9}) : l'automate reste dans \texttt{IDLE}. \texttt{dlc\_save} n'est pas chargé (il reste à \texttt{00}). Aucune trame n'est émise.
+    \item Test 4 (\texttt{dlc = 2}) : l'état \texttt{DATA} apparaît, \texttt{dlc\_save = 02} et \texttt{dataIn\_save = 0xA53C}. La trame finit juste avant le test 5.
+    \item Test 5 : la trame va de 2000,195~µs à 2504,095~µs, soit 503,9~µs : 62 bits complets plus le SOF, donc 63 bits. \texttt{dataIn} passe à \texttt{0xA53D} vers 2200~µs, mais \texttt{dataIn\_save} reste à \texttt{0xA53C}. Le bit modifié (dernier bit des données) est émis vers 2272~µs, après la modification : la trame en cours n'est pas changée.
+\end{liste}
+
+\txt{On retrouve donc les longueurs 47, 55 et 63 bits, soit $47 + 8 \times dlc$. Aucun bit n'est inséré : le flux est purement logique.}
+
+\txt{\textbf{Limites de notre version.}}
+
+\begin{liste}
+    \item Le SOF commence dès \texttt{start}, sans attendre un \texttt{bit\_tick}. Le premier bit est donc plus court qu'un temps bit (3,96~µs au test 2). Il faudrait un état d'attente, comme \texttt{WAIT\_BIT\_TICK} dans \texttt{OctetTx}.
+    \item Les données sont lues dans les bits de poids faible de \texttt{dataIn} : pour \texttt{dlc = 2}, on écrit \texttt{dataIn = 0x000000000000A53C}. Le sujet place le premier octet dans les bits 63 à 56 (\texttt{0xA53C000000000000}).
+    \item L'entrée \texttt{dlc} est sur 8 bits au lieu de \texttt{uint<4>}.
+    \item Une trame avec \texttt{dlc = 2} dure environ 504~µs, alors que les tests sont espacés de 500~µs. Le test 5 ne démarre que parce que le SOF du test 4 était court. Il vaudrait mieux espacer les tests d'au moins 1~ms.
+\end{liste}
+
+\txt{\textbf{Erreurs rencontrées pendant la mise au point.}}
+
+\txt{\textbf{1. Conditions de sortie mal ordonnées (états \texttt{DATA}, \texttt{EOF}, \texttt{INT}).} \texttt{DATA} passait en \texttt{CRC\_SEQ} après un seul bit, \texttt{INT} repassait en \texttt{IDLE} après un seul bit et \texttt{EOF} ne passait jamais en \texttt{INT}. La première branche testait seulement \texttt{bit\_tick = 1 \&\& inReady = 1}, sans condition sur \texttt{i}. Dans un \texttt{if \ldots\ elsif}, la première condition vraie l'emporte : la branche avec \texttt{i > 0} n'était jamais atteinte. On a rendu les conditions exclusives : \texttt{i > 0} (on reste et on décrémente) et \texttt{i = 0} (état suivant). L'ordre des branches n'a alors plus d'importance.}
+
+\txt{\textbf{2. Longueur du champ EOF incorrecte.} L'EOF ne faisait que 3 bits, car le paramètre \texttt{SIX} valait 2. On a corrigé : \texttt{SIX := 6}. Avec \texttt{i} de 6 à 0, on obtient les 7 bits de l'EOF.}
+
+\txt{\textbf{3. Nombre de bits de données indépendant du DLC.} L'état \texttt{DATA} doit émettre $8 \times dlc$ bits : \texttt{i} doit partir de $8 \times dlc - 1$. L'éditeur ne permet ni multiplication ni décalage dans les actions. On a donc saisi une valeur provisoire, la constante \texttt{SIXTY\_THREE} (63, le maximum pour \texttt{dlc = 8}). Utilisée telle quelle, elle fait toujours émettre les 64 bits de \texttt{dataIn} : pour \texttt{dlc = 1}, on obtenait 111 bits au lieu de 55. Après la génération, on a remplacé cette ligne à la main dans le VHDL. VHDL n'a pas d'opérateur \texttt{<<} : la multiplication par 8 s'écrit comme un décalage de 3 bits avec \texttt{shift\_left} :}
+
+\begin{lstlisting}[language=VHDL]
+-- genere par l'editeur :
+atv_tmp_i := to_unsigned(SIXTY_THREE, atv_tmp_i'length);
+-- remplace a la main par :
+atv_tmp_i := shift_left(resize(dlc_save, atv_tmp_i'length), 3) - 1;
+\end{lstlisting}
+
+\txt{\texttt{resize} ramène \texttt{dlc\_save} (8 bits) à la taille de \texttt{i} (7 bits) avant le décalage. La plus grande valeur, $8 \times 8 = 64$, tient sur 7 bits. Les données doivent alors être placées dans les bits de poids faible de \texttt{dataIn} : pour \texttt{dlc = 1}, l'octet émis est \texttt{dataIn(7 downto 0)}.}
+
+\txt{\textbf{4. Index hors bornes pour \texttt{dlc = 0}.} La simulation s'arrêtait sur \texttt{index (63) out of bounds (14 downto 0)}. La transition directe \texttt{DLC\_state} $\rightarrow$ \texttt{CRC\_SEQ} initialisait \texttt{i} à 63, alors que \texttt{crc\_seq\_save} ne fait que 15 bits. On a corrigé : \texttt{i := 14}, comme à la sortie de \texttt{DATA}.}
+
+\txt{\textbf{5. Trame bloquée quand la donnée vaut 0.} Aucune trame n'était émise pour \texttt{dlc = 0}, ni pour une donnée nulle avec \texttt{dlc = 1}. Une transition \texttt{IDLE} $\rightarrow$ \texttt{IDLE} gardée par \texttt{start = 1 \&\& dataIn = 0} était testée avant la transition vers \texttt{SOF}. On l'a supprimée : la trame démarre dès que \texttt{start = 1} et \texttt{dlc} $\leq 8$. Une donnée \texttt{0x00} est valide en CAN.}
