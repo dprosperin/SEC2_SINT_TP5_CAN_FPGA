@@ -469,7 +469,7 @@
               "actions": []
             },
             {
-              "when": "bit_tick == 1",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "ID",
               "actions": [
                 "i := TEN"
@@ -491,14 +491,14 @@
           "name": "ID",
           "transitions": [
             {
-              "when": "(i > 0) && (bit_tick == 1)",
+              "when": "(i > 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "ID",
               "actions": [
                 "i := i - 1"
               ]
             },
             {
-              "when": "bit_tick == 1 ",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "RTR",
               "actions": [
                 "i := TWO"
@@ -520,14 +520,14 @@
           "name": "RTR",
           "transitions": [
             {
-              "when": "(i >0 ) && (bit_tick == 1)",
+              "when": "(i > 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "RTR",
               "actions": [
                 "i := i - 1"
               ]
             },
             {
-              "when": "bit_tick == 1",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "DLC_state",
               "actions": [
                 "i := THREE"
@@ -549,14 +549,14 @@
           "name": "DLC_state",
           "transitions": [
             {
-              "when": "(i>0) && (bit_tick == 1)",
+              "when": "(i>0) && (bit_tick == 1) && (inReady == 1)",
               "to": "DLC_state",
               "actions": [
                 "i := i - 1"
               ]
             },
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "DATA",
               "actions": [
                 "i := SIXTY_THREE"
@@ -578,10 +578,17 @@
           "name": "DATA",
           "transitions": [
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "CRC_SEQ",
               "actions": [
                 "i := FOURTEEN"
+              ]
+            },
+            {
+              "when": "(bit_tick == 1) && (inReady == 1) && (i > 0)",
+              "to": "DATA",
+              "actions": [
+                "i := i - 1"
               ]
             },
             {
@@ -600,14 +607,14 @@
           "name": "CRC_SEQ",
           "transitions": [
             {
-              "when": "(i>0) && (bit_tick == 1) ",
+              "when": "(i>0) && (bit_tick == 1) && (inReady == 1)",
               "to": "CRC_SEQ",
               "actions": [
                 "i := i - 1"
               ]
             },
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "CRC_DEL",
               "actions": []
             },
@@ -627,7 +634,7 @@
           "name": "CRC_DEL",
           "transitions": [
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "ACK",
               "actions": [
                 "i := ONE"
@@ -649,14 +656,14 @@
           "name": "ACK",
           "transitions": [
             {
-              "when": "(i > 0) && (bit_tick == 1)",
+              "when": "(i > 0) && (bit_tick == 1) && (inReady == 1)",
               "to": "ACK",
               "actions": [
                 "i := i - 1"
               ]
             },
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "EOF",
               "actions": [
                 "i := SIX"
@@ -678,14 +685,14 @@
           "name": "EOF",
           "transitions": [
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "EOF",
               "actions": [
                 "i:= i - 1"
               ]
             },
             {
-              "when": "(bit_tick == 1)",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "INT",
               "actions": [
                 "i := TWO"
@@ -707,12 +714,12 @@
           "name": "INT",
           "transitions": [
             {
-              "when": "(bit_tick == 1) ",
+              "when": "(bit_tick == 1) && (inReady == 1)",
               "to": "IDLE",
               "actions": []
             },
             {
-              "when": "(i>0)&&(bit_tick==1)",
+              "when": "(i>0) && (bit_tick==1) && (inReady == 1)",
               "to": "INT",
               "actions": [
                 "i := i - 1"
@@ -985,6 +992,11 @@
             "x": 570,
             "y": -195
           },
+          "DLC_state": {
+            "id": "atv_97hwpgt7w",
+            "x": 720,
+            "y": 45
+          },
           "DATA": {
             "id": "atv_91kxomd5c",
             "x": 660,
@@ -1014,11 +1026,6 @@
             "id": "atv_b2rxnp7z0",
             "x": -540,
             "y": 60
-          },
-          "DLC_state": {
-            "id": "atv_97hwpgt7w",
-            "x": 720,
-            "y": 45
           }
         },
         "transitions": {
@@ -1028,8 +1035,8 @@
             },
             {
               "id": "atv_xqfcdu2p1",
-              "labelDx": -101,
-              "labelDy": -90
+              "labelDx": -68,
+              "labelDy": -65
             },
             {
               "id": "atv_0yap4yuhi"
@@ -1038,8 +1045,8 @@
           "SOF": [
             {
               "id": "atv_vlw7cz49n",
-              "labelDx": -14,
-              "labelDy": -49
+              "labelDx": -15,
+              "labelDy": -25
             },
             {
               "id": "atv_x7o5z3ie4",
@@ -1053,8 +1060,8 @@
           "ID": [
             {
               "id": "atv_duvzt9mnx",
-              "labelDx": 45,
-              "labelDy": -8
+              "labelDx": 113,
+              "labelDy": -20
             },
             {
               "id": "atv_pe4u2mben",
@@ -1068,8 +1075,8 @@
           "RTR": [
             {
               "id": "atv_qy1j72oqb",
-              "labelDx": 43,
-              "labelDy": 2
+              "labelDx": 90,
+              "labelDy": -15
             },
             {
               "id": "atv_7fszihpbu",
@@ -1080,11 +1087,29 @@
               "id": "atv_7dymtb05c"
             }
           ],
+          "DLC_state": [
+            {
+              "id": "atv_8t62gcmgi",
+              "labelDx": 185,
+              "labelDy": 62
+            },
+            {
+              "id": "atv_y4e401a0j",
+              "labelDx": 83,
+              "labelDy": 4
+            },
+            {
+              "id": "atv_pb526p2bb"
+            }
+          ],
           "DATA": [
             {
               "id": "atv_easoke1q3",
-              "labelDx": -4,
-              "labelDy": -40
+              "labelDx": -75,
+              "labelDy": -27
+            },
+            {
+              "id": "atv_jo0z18r4k"
             },
             {
               "id": "atv_b2j57e99s"
@@ -1093,11 +1118,13 @@
           "CRC_SEQ": [
             {
               "id": "atv_tms77udqf",
-              "labelDx": 55,
-              "labelDy": 8
+              "labelDx": 81,
+              "labelDy": 23
             },
             {
-              "id": "atv_prjq24bz4"
+              "id": "atv_prjq24bz4",
+              "labelDx": 17,
+              "labelDy": 58
             },
             {
               "id": "atv_m4w0olamh"
@@ -1106,8 +1133,8 @@
           "CRC_DEL": [
             {
               "id": "atv_7zz7pr3e1",
-              "labelDx": 5,
-              "labelDy": 30
+              "labelDx": 0,
+              "labelDy": 74
             },
             {
               "id": "atv_dscxyhey2"
@@ -1131,8 +1158,8 @@
           "EOF": [
             {
               "id": "atv_nmu73my0t",
-              "labelDx": -58,
-              "labelDy": 15
+              "labelDx": -77,
+              "labelDy": 7
             },
             {
               "id": "atv_5jpl9xmys",
@@ -1148,32 +1175,19 @@
               "id": "atv_ydc2x8fz3"
             },
             {
-              "id": "atv_4lp0eh17j"
+              "id": "atv_4lp0eh17j",
+              "labelDx": -34,
+              "labelDy": 7
             },
             {
               "id": "atv_qoupmwh3q"
             }
-          ],
-          "DLC_state": [
-            {
-              "id": "atv_8t62gcmgi",
-              "labelDx": 141,
-              "labelDy": 25
-            },
-            {
-              "id": "atv_y4e401a0j",
-              "labelDx": 43,
-              "labelDy": 25
-            },
-            {
-              "id": "atv_pb526p2bb"
-            }
           ]
         },
         "viewport": {
-          "x": 620.9718180949612,
-          "y": 321.2083997533789,
-          "zoom": 0.590496330714765
+          "x": 339.10708404221316,
+          "y": 355.9929560563395,
+          "zoom": 0.5
         }
       }
     }
