@@ -76,13 +76,13 @@ begin
   begin
     case atv_state is
       when IDLE =>
-        cantx <= '0';
+        cantx <= '1';
         busy <= '0';
       when SEND_DATA_IN =>
         cantx <= trame_fixe(to_integer(i));
         busy <= '1';
       when WAIT_BIT_TICK =>
-        cantx <= '0';
+        cantx <= '1';
         busy <= '1';
     end case;
   end process;

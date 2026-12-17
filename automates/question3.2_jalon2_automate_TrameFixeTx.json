@@ -281,7 +281,7 @@
           "name": "IDLE",
           "outputs": {
             "busy": "0",
-            "cantx": "0"
+            "cantx": "1"
           },
           "transitions": [
             {
@@ -345,7 +345,7 @@
           ],
           "outputs": {
             "busy": "1",
-            "cantx": "0"
+            "cantx": "1"
           }
         }
       ],
