@@ -1,0 +1,1181 @@
+{
+  "schemaVersion": "0.3",
+  "components": [
+    {
+      "name": "blink",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "led0",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "count",
+          "type": "uint<26>",
+          "reset": "0"
+        }
+      ],
+      "initialState": "LEDBas",
+      "states": [
+        {
+          "name": "LEDBas",
+          "outputs": {
+            "led0": "0"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDBas",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "LEDHaut",
+          "outputs": {
+            "led0": "1"
+          },
+          "transitions": [
+            {
+              "when": "count > HALF_PERIOD",
+              "to": "LEDBas",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < HALF_PERIOD",
+              "to": "LEDHaut",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "LEDHaut",
+              "actions": []
+            }
+          ]
+        }
+      ],
+      "params": [
+        {
+          "name": "HALF_PERIOD",
+          "default": 50000000
+        }
+      ]
+    },
+    {
+      "name": "base_temps",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "bit_tick",
+          "direction": "out",
+          "type": "bit"
+        },
+        {
+          "name": "bit_sample",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "count",
+          "type": "uint<10>",
+          "reset": "0"
+        }
+      ],
+      "initialState": "tick1",
+      "states": [
+        {
+          "name": "tick1",
+          "outputs": {
+            "bit_tick": "1",
+            "bit_sample": "0"
+          },
+          "transitions": [
+            {
+              "when": "count >= TICK_HAUT",
+              "to": "tick0",
+              "actions": []
+            },
+            {
+              "when": "count < TICK_HAUT",
+              "to": "tick1",
+              "actions": [
+                "count :=count+1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "tick1",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "tick0",
+          "transitions": [
+            {
+              "when": "count < TICK_BAS",
+              "to": "tick0",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "count >= TICK_BAS",
+              "to": "sample1",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "tick0",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "0"
+          }
+        },
+        {
+          "name": "sample1",
+          "transitions": [
+            {
+              "when": "count < SAMPLE_HAUT",
+              "to": "sample1",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "count >= SAMPLE_HAUT",
+              "to": "sample0",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "sample1",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "1"
+          }
+        },
+        {
+          "name": "sample0",
+          "transitions": [
+            {
+              "when": "count >= SAMPLE_BAS",
+              "to": "tick1",
+              "actions": [
+                "count := 0"
+              ]
+            },
+            {
+              "when": "count < SAMPLE_BAS",
+              "to": "sample0",
+              "actions": [
+                "count := count + 1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "sample0",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "bit_tick": "0",
+            "bit_sample": "0"
+          }
+        }
+      ],
+      "params": [
+        {
+          "name": "TICK_HAUT",
+          "default": 100
+        },
+        {
+          "name": "TICK_BAS",
+          "default": 400
+        },
+        {
+          "name": "SAMPLE_HAUT",
+          "default": 500
+        },
+        {
+          "name": "SAMPLE_BAS",
+          "default": 800
+        }
+      ]
+    },
+    {
+      "name": "TrameFixeTx",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "start",
+          "direction": "in",
+          "type": "bit"
+        },
+        {
+          "name": "bit_tick",
+          "direction": "in",
+          "type": "bit"
+        },
+        {
+          "name": "cantx",
+          "direction": "out",
+          "type": "bit"
+        },
+        {
+          "name": "busy",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "i",
+          "type": "uint<6>",
+          "reset": "0"
+        },
+        {
+          "name": "trame_fixe",
+          "type": "uint<58>",
+          "reset": "5209626197524479"
+        }
+      ],
+      "initialState": "IDLE",
+      "states": [
+        {
+          "name": "IDLE",
+          "outputs": {
+            "busy": "0",
+            "cantx": "1"
+          },
+          "transitions": [
+            {
+              "when": "start==0",
+              "to": "IDLE",
+              "actions": []
+            },
+            {
+              "when": "start==1",
+              "to": "WAIT_BIT_TICK",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "IDLE",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "SEND_DATA_IN",
+          "transitions": [
+            {
+              "when": "(i > 0) && (bit_tick == 1)",
+              "to": "SEND_DATA_IN",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "(i==0) && (bit_tick == 1)",
+              "to": "IDLE",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "SEND_DATA_IN",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "busy": "1",
+            "cantx": "trame_fixe[i]"
+          }
+        },
+        {
+          "name": "WAIT_BIT_TICK",
+          "transitions": [
+            {
+              "when": "bit_tick==1",
+              "to": "SEND_DATA_IN",
+              "actions": [
+                "i:=FIFTY_SEVEN"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "WAIT_BIT_TICK",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "busy": "1",
+            "cantx": "1"
+          }
+        }
+      ],
+      "params": [
+        {
+          "name": "FIFTY_SEVEN",
+          "default": 57
+        }
+      ]
+    },
+    {
+      "name": "Sequenceur",
+      "kind": "fsm",
+      "fsmMode": "moore",
+      "clockEdge": "rising",
+      "ports": [
+        {
+          "name": "start",
+          "direction": "in",
+          "type": "bit"
+        },
+        {
+          "name": "dlc",
+          "direction": "in",
+          "type": "uint<8>"
+        },
+        {
+          "name": "dataIn",
+          "direction": "in",
+          "type": "uint<64>"
+        },
+        {
+          "name": "bit_tick",
+          "direction": "in",
+          "type": "bit"
+        },
+        {
+          "name": "inReady",
+          "direction": "in",
+          "type": "bit"
+        },
+        {
+          "name": "logicalBit",
+          "direction": "out",
+          "type": "bit"
+        },
+        {
+          "name": "logicalValid",
+          "direction": "out",
+          "type": "bit"
+        },
+        {
+          "name": "stuffEnable",
+          "direction": "out",
+          "type": "bit"
+        }
+      ],
+      "registers": [
+        {
+          "name": "dlc_save",
+          "type": "uint<8>",
+          "reset": "0"
+        },
+        {
+          "name": "dataIn_save",
+          "type": "uint<64>",
+          "reset": "0"
+        },
+        {
+          "name": "id_save",
+          "type": "uint<11>",
+          "reset": "20"
+        },
+        {
+          "name": "i",
+          "type": "uint<7>",
+          "reset": "0"
+        },
+        {
+          "name": "crc_seq_save",
+          "type": "uint<15>",
+          "reset": "30547"
+        }
+      ],
+      "initialState": "IDLE",
+      "states": [
+        {
+          "name": "IDLE",
+          "outputs": {
+            "logicalBit": "0",
+            "logicalValid": "0",
+            "stuffEnable": "0"
+          },
+          "transitions": [
+            {
+              "when": "(start == 1) && ((dlc == 0) || (dataIn == 0))",
+              "to": "IDLE",
+              "actions": []
+            },
+            {
+              "when": "(start == 1) && (dlc < NINE)",
+              "to": "SOF",
+              "actions": [
+                "dataIn_save := dataIn",
+                "dlc_save := dlc"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "IDLE",
+              "actions": []
+            }
+          ]
+        },
+        {
+          "name": "SOF",
+          "transitions": [
+            {
+              "when": "bit_tick == 0",
+              "to": "SOF",
+              "actions": []
+            },
+            {
+              "when": "bit_tick == 1",
+              "to": "ID",
+              "actions": [
+                "i := TEN"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "SOF",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "0",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "ID",
+          "transitions": [
+            {
+              "when": "(i > 0) && (bit_tick == 1)",
+              "to": "ID",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "bit_tick == 1 ",
+              "to": "RTR",
+              "actions": [
+                "i := TWO"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "ID",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "id_save[i]",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "RTR",
+          "transitions": [
+            {
+              "when": "(i >0 ) && (bit_tick == 1)",
+              "to": "RTR",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "bit_tick == 1",
+              "to": "DLC_state",
+              "actions": [
+                "i := THREE"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "RTR",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "0",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "DLC_state",
+          "transitions": [
+            {
+              "when": "(i>0) && (bit_tick == 1)",
+              "to": "DLC_state",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "(bit_tick == 1)",
+              "to": "DATA",
+              "actions": [
+                "i := SIXTY_THREE"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "DLC_state",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "dlc_save[i]",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "DATA",
+          "transitions": [
+            {
+              "when": "(bit_tick == 1)",
+              "to": "CRC_SEQ",
+              "actions": [
+                "i := FOURTEEN"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "DATA",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "dataIn_save[i]",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "CRC_SEQ",
+          "transitions": [
+            {
+              "when": "(i>0) && (bit_tick == 1) ",
+              "to": "CRC_SEQ",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "(bit_tick == 1)",
+              "to": "CRC_DEL",
+              "actions": []
+            },
+            {
+              "when": "otherwise",
+              "to": "CRC_SEQ",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "crc_seq_save[i]",
+            "logicalValid": "1",
+            "stuffEnable": "1"
+          }
+        },
+        {
+          "name": "CRC_DEL",
+          "transitions": [
+            {
+              "when": "(bit_tick == 1)",
+              "to": "ACK",
+              "actions": [
+                "i := ONE"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "CRC_DEL",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "1",
+            "logicalValid": "1",
+            "stuffEnable": "0"
+          }
+        },
+        {
+          "name": "ACK",
+          "transitions": [
+            {
+              "when": "(i > 0) && (bit_tick == 1)",
+              "to": "ACK",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "(bit_tick == 1)",
+              "to": "EOF",
+              "actions": [
+                "i := SIX"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "ACK",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "1",
+            "logicalValid": "1",
+            "stuffEnable": "0"
+          }
+        },
+        {
+          "name": "EOF",
+          "transitions": [
+            {
+              "when": "(bit_tick == 1)",
+              "to": "EOF",
+              "actions": [
+                "i:= i - 1"
+              ]
+            },
+            {
+              "when": "(bit_tick == 1)",
+              "to": "INT",
+              "actions": [
+                "i := TWO"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "EOF",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "1",
+            "logicalValid": "1",
+            "stuffEnable": "0"
+          }
+        },
+        {
+          "name": "INT",
+          "transitions": [
+            {
+              "when": "(bit_tick == 1) ",
+              "to": "IDLE",
+              "actions": []
+            },
+            {
+              "when": "(i>0)&&(bit_tick==1)",
+              "to": "INT",
+              "actions": [
+                "i := i - 1"
+              ]
+            },
+            {
+              "when": "otherwise",
+              "to": "INT",
+              "actions": []
+            }
+          ],
+          "outputs": {
+            "logicalBit": "1",
+            "logicalValid": "1",
+            "stuffEnable": "0"
+          }
+        }
+      ],
+      "params": [
+        {
+          "name": "TEN",
+          "default": 10
+        },
+        {
+          "name": "EIGHT",
+          "default": 8
+        },
+        {
+          "name": "TWO",
+          "default": 2
+        },
+        {
+          "name": "NINE",
+          "default": 9
+        },
+        {
+          "name": "THREE",
+          "default": 3
+        },
+        {
+          "name": "SIXTY_THREE",
+          "default": 63
+        },
+        {
+          "name": "FOURTEEN",
+          "default": 14
+        },
+        {
+          "name": "ONE",
+          "default": 1
+        },
+        {
+          "name": "SIX",
+          "default": 2
+        }
+      ]
+    }
+  ],
+  "tests": [],
+  "diagram": {
+    "version": 1,
+    "fsm": {
+      "blink": {
+        "states": {
+          "LEDBas": {
+            "id": "atv_125wgz8ft",
+            "x": 80,
+            "y": 100
+          },
+          "LEDHaut": {
+            "id": "atv_d0hj9ooud",
+            "x": 300,
+            "y": 105
+          }
+        },
+        "transitions": {
+          "LEDBas": [
+            {
+              "id": "atv_qj6t0qgik"
+            },
+            {
+              "id": "atv_xctr1jh4g"
+            },
+            {
+              "id": "atv_7ovlt4c1d"
+            }
+          ],
+          "LEDHaut": [
+            {
+              "id": "atv_c3rr8lm9j"
+            },
+            {
+              "id": "atv_wd6trhga2",
+              "labelDx": 39,
+              "labelDy": -21
+            },
+            {
+              "id": "atv_ym844vcgf"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 103.13724170631251,
+          "y": 163.9294127071771,
+          "zoom": 1.9969159657079265
+        }
+      },
+      "base_temps": {
+        "states": {
+          "tick1": {
+            "id": "atv_wg14l3n6m",
+            "x": -120,
+            "y": 60
+          },
+          "tick0": {
+            "id": "atv_8dh09z5jh",
+            "x": 150,
+            "y": 60
+          },
+          "sample1": {
+            "id": "atv_ziicgoebo",
+            "x": 150,
+            "y": 330
+          },
+          "sample0": {
+            "id": "atv_k6dgrw207",
+            "x": -120,
+            "y": 330
+          }
+        },
+        "transitions": {
+          "tick1": [
+            {
+              "id": "atv_sg85i2obq"
+            },
+            {
+              "id": "atv_wcv51e5o9"
+            },
+            {
+              "id": "atv_v5e5t0q9f"
+            }
+          ],
+          "tick0": [
+            {
+              "id": "atv_67sxsstox",
+              "labelDx": 27,
+              "labelDy": -6
+            },
+            {
+              "id": "atv_0gxusdtq3"
+            },
+            {
+              "id": "atv_q0rj3dzud"
+            }
+          ],
+          "sample1": [
+            {
+              "id": "atv_x1edb2pkz",
+              "labelDx": 55,
+              "labelDy": 15
+            },
+            {
+              "id": "atv_dwuodtwn6"
+            },
+            {
+              "id": "atv_3y8h6fyuw"
+            }
+          ],
+          "sample0": [
+            {
+              "id": "atv_1uvmh0hrw",
+              "labelDx": -79,
+              "labelDy": 9
+            },
+            {
+              "id": "atv_abqfcshgm"
+            },
+            {
+              "id": "atv_5pvgltrs4"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 495,
+          "y": 140.5,
+          "zoom": 2
+        }
+      },
+      "TrameFixeTx": {
+        "states": {
+          "IDLE": {
+            "id": "atv_t2pjqbs4q",
+            "x": -105,
+            "y": 75
+          },
+          "SEND_DATA_IN": {
+            "id": "atv_pd7sedv6h",
+            "x": 15,
+            "y": 300
+          },
+          "WAIT_BIT_TICK": {
+            "id": "atv_kr96l3kov",
+            "x": -255,
+            "y": 255
+          }
+        },
+        "transitions": {
+          "IDLE": [
+            {
+              "id": "atv_76p8jaehp"
+            },
+            {
+              "id": "atv_9ifmpkm6m"
+            },
+            {
+              "id": "atv_4379jwxcb"
+            }
+          ],
+          "SEND_DATA_IN": [
+            {
+              "id": "atv_saoryg8e3",
+              "labelDx": 58,
+              "labelDy": 7
+            },
+            {
+              "id": "atv_9q38bjecl",
+              "labelDx": 64,
+              "labelDy": -1
+            },
+            {
+              "id": "atv_j4ou7oagn"
+            }
+          ],
+          "WAIT_BIT_TICK": [
+            {
+              "id": "atv_8s2p6vcfb",
+              "labelDx": -16,
+              "labelDy": 51
+            },
+            {
+              "id": "atv_g1c5e7j3g"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 392.62510417257465,
+          "y": 203.74270983357803,
+          "zoom": 1.2608310770583009
+        }
+      },
+      "Sequenceur": {
+        "states": {
+          "IDLE": {
+            "id": "atv_hbw0wh77l",
+            "x": -390,
+            "y": -180
+          },
+          "SOF": {
+            "id": "atv_ty52h28rz",
+            "x": -60,
+            "y": -420
+          },
+          "ID": {
+            "id": "atv_25qow2xym",
+            "x": 255,
+            "y": -420
+          },
+          "RTR": {
+            "id": "atv_h1ld3ve1i",
+            "x": 570,
+            "y": -195
+          },
+          "DATA": {
+            "id": "atv_91kxomd5c",
+            "x": 660,
+            "y": 315
+          },
+          "CRC_SEQ": {
+            "id": "atv_6l84z9783",
+            "x": 465,
+            "y": 495
+          },
+          "CRC_DEL": {
+            "id": "atv_t4d6463pp",
+            "x": 180,
+            "y": 540
+          },
+          "ACK": {
+            "id": "atv_fk6q79ehm",
+            "x": -75,
+            "y": 540
+          },
+          "EOF": {
+            "id": "atv_lz8b8n559",
+            "x": -360,
+            "y": 360
+          },
+          "INT": {
+            "id": "atv_b2rxnp7z0",
+            "x": -540,
+            "y": 60
+          },
+          "DLC_state": {
+            "id": "atv_97hwpgt7w",
+            "x": 720,
+            "y": 45
+          }
+        },
+        "transitions": {
+          "IDLE": [
+            {
+              "id": "atv_gqfmppdbj"
+            },
+            {
+              "id": "atv_xqfcdu2p1",
+              "labelDx": -101,
+              "labelDy": -90
+            },
+            {
+              "id": "atv_0yap4yuhi"
+            }
+          ],
+          "SOF": [
+            {
+              "id": "atv_vlw7cz49n",
+              "labelDx": -14,
+              "labelDy": -49
+            },
+            {
+              "id": "atv_x7o5z3ie4",
+              "labelDx": -11,
+              "labelDy": 27
+            },
+            {
+              "id": "atv_5ndl5r6zo"
+            }
+          ],
+          "ID": [
+            {
+              "id": "atv_duvzt9mnx",
+              "labelDx": 45,
+              "labelDy": -8
+            },
+            {
+              "id": "atv_pe4u2mben",
+              "labelDx": -3,
+              "labelDy": 28
+            },
+            {
+              "id": "atv_pggcsieao"
+            }
+          ],
+          "RTR": [
+            {
+              "id": "atv_qy1j72oqb",
+              "labelDx": 43,
+              "labelDy": 2
+            },
+            {
+              "id": "atv_7fszihpbu",
+              "labelDx": 56,
+              "labelDy": 0
+            },
+            {
+              "id": "atv_7dymtb05c"
+            }
+          ],
+          "DATA": [
+            {
+              "id": "atv_easoke1q3",
+              "labelDx": -4,
+              "labelDy": -40
+            },
+            {
+              "id": "atv_b2j57e99s"
+            }
+          ],
+          "CRC_SEQ": [
+            {
+              "id": "atv_tms77udqf",
+              "labelDx": 55,
+              "labelDy": 8
+            },
+            {
+              "id": "atv_prjq24bz4"
+            },
+            {
+              "id": "atv_m4w0olamh"
+            }
+          ],
+          "CRC_DEL": [
+            {
+              "id": "atv_7zz7pr3e1",
+              "labelDx": 5,
+              "labelDy": 30
+            },
+            {
+              "id": "atv_dscxyhey2"
+            }
+          ],
+          "ACK": [
+            {
+              "id": "atv_p7u5l0744",
+              "labelDx": -55,
+              "labelDy": 69
+            },
+            {
+              "id": "atv_ulgjj8n8k",
+              "labelDx": 60,
+              "labelDy": -22
+            },
+            {
+              "id": "atv_uewdk99mz"
+            }
+          ],
+          "EOF": [
+            {
+              "id": "atv_nmu73my0t",
+              "labelDx": -58,
+              "labelDy": 15
+            },
+            {
+              "id": "atv_5jpl9xmys",
+              "labelDx": -2,
+              "labelDy": 33
+            },
+            {
+              "id": "atv_u5cukpist"
+            }
+          ],
+          "INT": [
+            {
+              "id": "atv_ydc2x8fz3"
+            },
+            {
+              "id": "atv_4lp0eh17j"
+            },
+            {
+              "id": "atv_qoupmwh3q"
+            }
+          ],
+          "DLC_state": [
+            {
+              "id": "atv_8t62gcmgi",
+              "labelDx": 141,
+              "labelDy": 25
+            },
+            {
+              "id": "atv_y4e401a0j",
+              "labelDx": 43,
+              "labelDy": 25
+            },
+            {
+              "id": "atv_pb526p2bb"
+            }
+          ]
+        },
+        "viewport": {
+          "x": 620.9718180949612,
+          "y": 321.2083997533789,
+          "zoom": 0.590496330714765
+        }
+      }
+    }
+  }
+}
