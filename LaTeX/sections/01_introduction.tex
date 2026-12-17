@@ -1,2 +1,4 @@
 \sectnonum{Introduction}\label{sec:intro}
-    \txt{L'objectif de ce TP est de configurer l'accéléromètre MMA7455L de la carte Feather M0 Wifi à partir de sa datasheet, puis de communiquer avec lui en I$^2$C à 400~kHz. Nous devons implémenter les fonctions permettant de régler la sensibilité, de passer le capteur en \texttt{MEASUREMENT\_MODE} et de lire les accélérations sur les trois axes, puis de les afficher sur l'écran LCD. Chaque type de communication (configuration, lecture) est observé à l'analyseur logique.}
+    \txt{L'objectif de ce TP est de réaliser progressivement la partie émission d'un contrôleur CAN classique (identifiant 11 bits, 125~kbit/s) sur une carte Basys~3. Les automates sont dessinés dans l'éditeur AutomataToVHDL, qui génère le VHDL. Chaque composant est ensuite vérifié en simulation dans Vivado avec un testbench, puis testé sur la carte.}
+
+    \txt{Ce rapport couvre le jalon~0 (prise en main de Vivado, automate \texttt{Blink}, base de temps du CAN) et le jalon~1 (émission série d'un octet avec l'automate \texttt{OctetTx}).}

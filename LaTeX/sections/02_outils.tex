@@ -1,0 +1,148 @@
+% La numérotation suit celle du sujet : la partie 1 du sujet ne contient pas de question.
+\setcounter{sect}{1}
+\sect{Préparer les outils et comprendre le temps bit}\label{sec:outils}
+
+\subsect{2.1 Jalon 0 -- Premiers essais avec Vivado et un automate}
+
+% ---------------------------------------------------------------------
+\txt{\textbf{A. Prise en main de Vivado.}}
+
+\txt{On crée un projet Basys~3 (FPGA \texttt{xc7a35tcpg236-1}). On ajoute \texttt{clock\_div.vhd} aux sources, \texttt{testbench\_div.vhd} aux sources de simulation et \texttt{Basys3\_Master.xdc} aux contraintes.}
+
+\txt{\textbf{Testbench \texttt{testbench\_div}.} Il instancie le diviseur \texttt{clock\_div} avec la valeur \texttt{div} passée en générique. Un premier process maintient \texttt{reset} à 1 pendant 21~ns, puis le relâche. Un second process produit l'horloge \texttt{clk} : elle vaut 1 pendant 5~ns puis 0 pendant 5~ns, soit une période de 10~ns (100~MHz).}
+
+\begin{lstlisting}[language=VHDL]
+clk_10ns : process
+begin
+    clk <= '1';
+    wait for 5 ns;
+    clk <= '0';
+    wait for 5 ns;
+end process;
+\end{lstlisting}
+
+\begin{center}
+    \figcase[cadre]{0.75}{../images/question2.1_jalon0_A_clk_10ns.png}{Horloge \texttt{clk\_in} : période de 10~ns entre les deux marqueurs}
+\end{center}
+
+\txt{On simule ensuite le diviseur pour \texttt{div = 4} et \texttt{div = 3} :}
+
+\duofig[cadre]{../images/question2.1_jalon0_A_div_4.png}{\texttt{div = 4} : 2 cycles à 1, 2 cycles à 0}{../images/question2.1_jalon0_A_div_3.png}{\texttt{div = 3} : 1 cycle à 1, 2 cycles à 0}
+
+\txt{Le compteur \texttt{cpt} va de 0 à \texttt{div}-1. La sortie vaut 1 tant que \texttt{cpt < div/2}, avec une division entière.}
+
+\begin{liste}
+    \item \texttt{div = 4} : \texttt{div/2 = 2}. La sortie est à 1 pendant 2 cycles sur 4. Le rapport cyclique vaut 50~\%.
+    \item \texttt{div = 3} : \texttt{div/2 = 1}. La sortie est à 1 pendant 1 cycle sur 3. Le rapport cyclique vaut $1/3$.
+\end{liste}
+
+\txt{Pour un \texttt{div} pair, le rapport cyclique est toujours de 50~\%. Pour un \texttt{div} impair, la division entière arrondit vers le bas : le rapport cyclique vaut $\lfloor div/2 \rfloor / div$, donc moins de 50~\%. On l'a aussi vérifié avec \texttt{div = 6} (3 cycles à 1, 3 cycles à 0).}
+
+\begin{center}
+    \figcase[cadre]{0.75}{../images/question2.1_jalon0_A_div_6.png}{\texttt{div = 6} : rapport cyclique de 50~\%}
+\end{center}
+
+% ---------------------------------------------------------------------
+\txt{\textbf{B. Premier automate graphique.}}
+
+\txt{\question{1} L'horloge est à 100~MHz, soit une période de 10~ns. Pour 500~ms :}
+
+\[ N = \frac{500~\text{ms}}{10~\text{ns}} = 50\,000\,000 \text{ cycles} \]
+
+\txt{On a $2^{25} = 33\,554\,432 < 50\,000\,000 < 2^{26} = 67\,108\,864$. On choisit donc un registre \texttt{uint<26>}.}
+
+\txt{\question{2} L'automate \texttt{blink} est un automate de Moore à deux états :}
+
+\begin{liste}
+    \item \texttt{LEDBas} : LED éteinte, \texttt{led0 = 0}. C'est l'état initial.
+    \item \texttt{LEDHaut} : LED allumée, \texttt{led0 = 1}.
+\end{liste}
+
+\txt{Le registre \texttt{count} (\texttt{uint<26>}) compte les cycles. La durée est un paramètre \texttt{HALF\_PERIOD} (50\,000\,000 par défaut). Dans chaque état :}
+
+\begin{liste}
+    \item si \texttt{count < HALF\_PERIOD} : on reste dans l'état et \texttt{count := count + 1} ;
+    \item si \texttt{count >= HALF\_PERIOD} : on change d'état et \texttt{count := 0}.
+\end{liste}
+
+\begin{center}
+    \figcase[cadre]{0.6}{../images/question2.1_jalon0_B_automate_blink.png}{Automate \texttt{blink} (\texttt{automates/question2.1\_jalon0\_A\_automate\_blink.json})}
+\end{center}
+
+\txt{\question{3} \textbf{Testbench \texttt{testbench\_blink}.} Il instancie \texttt{blink} et fixe la valeur de \texttt{HALF\_PERIOD} par le générique. Il génère une horloge de 10~ns avec le même process que pour le diviseur. Le signal \texttt{reset\_tb} reste à 0, sauf pour le dernier test où on le met à 1.}
+
+\txt{On vérifie d'abord la période de l'horloge (10~ns) :}
+
+\begin{center}
+    \figcase[cadre]{0.7}{../images/question2.1_jalon0_B_clock_10ns.png}{Horloge de 10~ns dans \texttt{testbench\_blink}}
+\end{center}
+
+\txt{On simule d'abord avec une durée réduite, \texttt{HALF\_PERIOD = 50}. La LED change d'état toutes les 510~ns, soit 51 cycles. Le cycle en plus vient du test \texttt{count >= HALF\_PERIOD} : \texttt{count} va de 0 à 50, puis l'état change au cycle suivant.}
+
+\begin{center}
+    \figcase[cadre]{0.7}{../images/question2.1_jalon0_B_HALF_PERIOD_50.png}{\texttt{HALF\_PERIOD = 50} : \texttt{led0} change toutes les 510~ns}
+\end{center}
+
+\txt{On simule ensuite avec la valeur réelle, \texttt{HALF\_PERIOD = 50\,000\,000}. On mesure 500,000\,01~ms entre deux changements. L'écart d'un cycle (10~ns) est négligeable.}
+
+\begin{center}
+    \figcase[cadre]{0.5}{../images/question2.1_jalon0_B_HALF_PERIOD_50000000.png}{\texttt{HALF\_PERIOD = 50\,000\,000} : \texttt{led0} change toutes les 500~ms}
+\end{center}
+
+\txt{Avec \texttt{reset = 1}, l'automate reste dans \texttt{LEDBas} et \texttt{led0} reste à 0 :}
+
+\begin{center}
+    \figcase[cadre]{0.55}{../images/question2.1_jalon0_B_reset_1.png}{\texttt{reset = 1} : \texttt{led0} reste à 0}
+\end{center}
+
+\txt{Pour la carte, on modifie le fichier de contraintes : horloge sur \texttt{W5}, \texttt{reset} sur \texttt{R2} (interrupteur SW15) et \texttt{led0} sur \texttt{U16} (LED LD0).}
+
+\begin{lstlisting}
+set_property PACKAGE_PIN W5  [get_ports clock]
+set_property PACKAGE_PIN R2  [get_ports {reset}]
+set_property PACKAGE_PIN U16 [get_ports {led0}]
+\end{lstlisting}
+
+\txt{Après programmation de la carte, LD0 clignote toutes les 500~ms quand SW15 est en bas (\texttt{reset = 0}). Quand SW15 est en haut (\texttt{reset = 1}), LD0 reste éteinte.}
+
+\duofig[cadre]{../images/question2.1.3_jalon0_photo_sens_reset.jpeg}{SW15 en bas (\texttt{reset = 0}) : LD0 clignote}{../images/question2.1.3_jalon0_photo_avec_reset.jpeg}{SW15 en haut (\texttt{reset = 1}) : LD0 éteinte}
+
+% ---------------------------------------------------------------------
+\subsect{2.2 La base de temps du CAN : un service fourni aux automates}
+
+\txt{\textbf{Calcul du temps bit.} L'horloge est à 100~MHz et le débit est de 125~kbit/s :}
+
+\[ \text{BIT\_CYCLES} = \frac{100~\text{MHz}}{125~\text{kbit/s}} = 800 \text{ cycles} \qquad T_{bit} = \frac{1}{125~\text{kbit/s}} = 800 \times 10~\text{ns} = 8~\mu\text{s} \]
+
+\txt{On ajoute \texttt{can\_bit\_time.vhd} aux sources et on instancie l'entité \texttt{CanBitTime}. Son compteur \texttt{phase} va de 0 à \texttt{BIT\_CYCLES}-1. \texttt{bit\_sample} vaut 1 quand \texttt{phase = BIT\_CYCLES/2 - 1}, et \texttt{bit\_tick} vaut 1 quand \texttt{phase = BIT\_CYCLES - 1}.}
+
+\txt{\textbf{Testbench \texttt{tb\_CanBitTime}.} Il instancie \texttt{CanBitTime} avec la valeur de \texttt{BIT\_CYCLES} à tester. L'horloge est générée par \texttt{clock <= not clock after 5 ns} (période 10~ns). Le \texttt{reset} est maintenu à 1 pendant 20~ns, puis relâché. Le testbench affiche ensuite un message de fin.}
+
+\txt{Avec \texttt{BIT\_CYCLES = 8}, chaque impulsion dure un seul cycle (10~ns). Deux \texttt{bit\_tick} sont séparés de 80~ns (85~ns puis 165~ns), soit 8 cycles. \texttt{bit\_sample} arrive 40~ns après \texttt{bit\_tick}, au milieu du bit.}
+
+\begin{center}
+    \figcase[cadre]{0.5}{../images/question2.2_jalon0_simu_BIT_CYCLES_8.png}{\texttt{BIT\_CYCLES = 8} : impulsions d'un cycle, \texttt{bit\_tick} toutes les 80~ns}
+\end{center}
+
+\txt{Avec \texttt{BIT\_CYCLES = 800}, le premier \texttt{bit\_tick} arrive à 8,005~µs. \texttt{bit\_sample} arrive 4~µs plus tard, à 12,005~µs. Le \texttt{bit\_tick} suivant arrive environ 8~µs après le premier. On retrouve bien un temps bit de 8~µs.}
+
+\begin{center}
+    \figcase[cadre]{0.55}{../images/question2.2_jalon0_simu_BIT_CYCLES_800.png}{\texttt{BIT\_CYCLES = 800} : un \texttt{bit\_tick} toutes les 8~µs}
+\end{center}
+
+\txt{\textbf{Remarque : notre première base de temps (\texttt{base\_temps}).} Avant la mise à jour du sujet, nous avions suivi une version précédente du TP, qui demandait de concevoir nous-mêmes la base de temps. Nous avons donc dessiné l'automate \texttt{base\_temps}. Il comporte quatre états de Moore et un registre \texttt{count} (\texttt{uint<10>}, jusqu'à 1023) :}
+
+\begin{liste}
+    \item \texttt{tick1} (\texttt{bit\_tick = 1}) : on compte jusqu'à \texttt{TICK\_HAUT = 100} ;
+    \item \texttt{tick0} (sorties à 0) : on compte jusqu'à \texttt{TICK\_BAS = 400} ;
+    \item \texttt{sample1} (\texttt{bit\_sample = 1}) : on compte jusqu'à \texttt{SAMPLE\_HAUT = 500} ;
+    \item \texttt{sample0} (sorties à 0) : on compte jusqu'à \texttt{SAMPLE\_BAS = 800}, puis \texttt{count := 0} et retour à \texttt{tick1}.
+\end{liste}
+
+\begin{center}
+    \figcase[cadre]{0.5}{../images/question5.1_ancien_tp_base_temps_automate.png}{Automate \texttt{base\_temps} de l'ancien sujet (\texttt{automates/question5.1\_ancien\_tp\_base\_temps\_automate.json})}
+\end{center}
+
+\txt{Le testbench \texttt{testbench\_base\_temps} instancie \texttt{base\_temps} et génère seulement une horloge de 10~ns, avec \texttt{reset} à 0.}
+
+\txt{Cette solution ne respecte pas le nouveau sujet. \texttt{bit\_tick} et \texttt{bit\_sample} restent à 1 pendant environ 100 cycles, au lieu d'un seul cycle. De plus, chaque changement d'état prend un cycle sans incrémenter \texttt{count} : la période réelle est d'environ 804 cycles au lieu de 800. \textbf{Pour la suite du TP, nous utilisons donc la base de temps \texttt{CanBitTime} fournie par l'enseignant.}}

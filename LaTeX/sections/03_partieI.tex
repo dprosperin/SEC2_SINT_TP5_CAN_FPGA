@@ -1,0 +1,72 @@
+\newpage
+\sect{Partie I -- De l'octet à la structure d'une trame}\label{sec:partieI}
+
+\subsect{3.1 Jalon 1 -- Émettre les huit bits d'un octet}
+
+\txt{\question{1} On crée dans AutomataToVHDL un automate de Moore appelé \texttt{OctetTx}. Les sorties dépendent seulement de l'état et des registres. Ports :}
+
+\begin{liste}
+    \item entrées : \texttt{start : bit}, \texttt{dataIn : uint<8>}, \texttt{bit\_tick : bit} ;
+    \item sorties : \texttt{tx : bit}, \texttt{busy : bit} ;
+    \item \texttt{clock} et \texttt{reset} sont ajoutés par l'éditeur.
+\end{liste}
+
+\txt{\question{2} L'automate comporte trois états :}
+
+\begin{liste}
+    \item \texttt{IDLE} : repos, \texttt{busy = 0}. On attend \texttt{start = 1}.
+    \item \texttt{WAIT\_BIT\_TICK} : la commande est acceptée, \texttt{busy = 1}. On attend le prochain \texttt{bit\_tick} pour commencer sur une frontière de bit. Le premier bit dure ainsi un intervalle complet.
+    \item \texttt{SEND\_DATA\_IN} : émission, \texttt{busy = 1} et \texttt{tx = dataIn\_save[i]}.
+\end{liste}
+
+\txt{On utilise deux registres :}
+
+\begin{liste}
+    \item \texttt{i : uint<3>} : registre de position. Il indique le bit en cours d'émission. Il prend les valeurs 7 à 0 : 3 bits suffisent pour 8 positions.
+    \item \texttt{dataIn\_save : uint<8>} : copie de \texttt{dataIn}. La donnée émise ne change pas si \texttt{dataIn} évolue pendant l'émission.
+\end{liste}
+
+\txt{Au passage de \texttt{WAIT\_BIT\_TICK} à \texttt{SEND\_DATA\_IN}, on fait \texttt{i := SEVEN} (7) et \texttt{dataIn\_save := dataIn}. Le bit d'indice 7 (poids fort) est donc émis en premier, puis 6, \ldots, jusqu'à 0.}
+
+\begin{center}
+    \figcase[cadre]{0.55}{../images/question3.1_jalon1_octetTx_automate.png}{Automate \texttt{OctetTx} (\texttt{automates/question3.1\_jalon1\_octetTx\_automate.json})}
+\end{center}
+
+\txt{\question{3} Dans \texttt{SEND\_DATA\_IN}, la position change uniquement si \texttt{bit\_tick = 1} :}
+
+\begin{liste}
+    \item si \texttt{i > 0} et \texttt{bit\_tick = 1} : \texttt{i := i - 1}, bit suivant ;
+    \item si \texttt{i = 0} et \texttt{bit\_tick = 1} : le huitième bit est fini, retour à \texttt{IDLE} ;
+    \item sinon : on reste dans l'état, \texttt{tx} ne change pas.
+\end{liste}
+
+\txt{Chaque bit reste donc stable pendant un temps bit complet (800 cycles, 8~µs). L'entrée \texttt{start} n'est testée que dans \texttt{IDLE}. Une impulsion \texttt{start} reçue pendant que \texttt{busy = 1} est donc ignorée. L'octet courant est émis jusqu'au bout.}
+
+\txt{\question{4} \textbf{Testbench \texttt{tb\_OctetTx}.} Il instancie la base de temps \texttt{CanBitTime} (\texttt{BIT\_CYCLES = 800}) et \texttt{OctetTx}. La sortie \texttt{bit\_tick} de la base de temps pilote l'entrée \texttt{bit\_tick} de \texttt{OctetTx}. L'horloge vaut 10~ns. Le \texttt{reset} est à 1 pendant les 10 premières µs. Le testbench enchaîne cinq tests, espacés de 75~µs :}
+
+\begin{tableau}{|c|X[2]|X[3]|}
+    Test & Stimulus & Résultat attendu \\
+    1 & \texttt{dataIn = 0xA5}, impulsion \texttt{start} de 1~µs & \texttt{tx} = 1 0 1 0 0 1 0 1 \\
+    2 & \texttt{dataIn = 0x00}, impulsion \texttt{start} & \texttt{tx} reste à 0, \texttt{busy = 1} pendant l'émission \\
+    3 & \texttt{dataIn = 0xA5}, \texttt{start}, puis \texttt{dataIn = 0xAA} 25~µs après & \texttt{0xA5} est émis en entier, la modification est ignorée \\
+    4 & Comme le test 3, avec une seconde impulsion \texttt{start} en même temps que \texttt{0xAA} & Le second \texttt{start} est ignoré, aucune nouvelle émission \\
+    5 & \texttt{reset = 1}, \texttt{dataIn = 0xA5}, \texttt{start} & Aucune émission, \texttt{busy} reste à 0 \\
+\end{tableau}
+
+\begin{center}
+    \figcase[cadre]{1}{../images/question3.1_jalon1_tb_octetTx.png}{Chronogramme de \texttt{tb\_OctetTx} : \texttt{start}, \texttt{dataIn}, \texttt{bit\_tick}, \texttt{tx} et \texttt{busy}}
+\end{center}
+
+\txt{\textbf{Résultats.}}
+
+\begin{liste}
+    \item Test 1 : pour \texttt{0xA5}, on lit sur \texttt{tx} la suite 10100101, un bit par intervalle de \texttt{bit\_tick}. Après le huitième bit, \texttt{busy} repasse à 0 : l'automate retourne au repos.
+    \item Test 2 : pour \texttt{0x00}, \texttt{tx} reste à 0 et \texttt{busy} vaut 1 pendant l'émission.
+    \item Test 3 : \texttt{dataIn} passe à \texttt{0xAA} pendant l'émission, mais \texttt{tx} reproduit toujours \texttt{0xA5}. Le registre \texttt{dataIn\_save} joue bien son rôle.
+    \item Test 4 : le second \texttt{start} arrive pendant \texttt{busy = 1}. Il est ignoré : une seule émission a lieu.
+    \item Test 5 : avec \texttt{reset = 1}, rien n'est émis.
+\end{liste}
+
+\txt{\textbf{Durée.} \texttt{busy} passe à 1 dès \texttt{start}. L'attente du premier \texttt{bit\_tick} dure au plus 8~µs. Les 8 bits durent ensuite $8 \times 8~\mu\text{s} = 64~\mu\text{s}$.}
+
+\txt{\textbf{Limites de notre version.} Au repos, notre automate met \texttt{tx = 0}, alors que le sujet demande \texttt{tx = 1} (niveau récessif du CAN). On le voit au test 2 : sans \texttt{busy}, on ne peut pas distinguer l'octet \texttt{0x00} du repos. De plus, \texttt{dataIn} est copié au premier \texttt{bit\_tick} qui suit \texttt{start}, et non exactement à la commande \texttt{start}.}
