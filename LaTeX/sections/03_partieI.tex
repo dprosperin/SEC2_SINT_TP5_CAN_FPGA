@@ -70,3 +70,99 @@
 \txt{\textbf{Durée.} \texttt{busy} passe à 1 dès \texttt{start}. L'attente du premier \texttt{bit\_tick} dure au plus 8~µs. Les 8 bits durent ensuite $8 \times 8~\mu\text{s} = 64~\mu\text{s}$.}
 
 \txt{\textbf{Limites de notre version.} Au repos, notre automate met \texttt{tx = 0}, alors que le sujet demande \texttt{tx = 1} (niveau récessif du CAN). On le voit au test 2 : sans \texttt{busy}, on ne peut pas distinguer l'octet \texttt{0x00} du repos. De plus, \texttt{dataIn} est copié au premier \texttt{bit\_tick} qui suit \texttt{start}, et non exactement à la commande \texttt{start}.}
+
+% ---------------------------------------------------------------------
+\newpage
+\subsect{3.2 Jalon 2 -- Émettre une trame CAN déjà construite}
+
+\txt{\question{1} La trame de référence (identifiant \texttt{0x14}, DLC = 1, donnée \texttt{0x01}) compte 58 bits physiques. On la découpe en champs. Les positions vont de 0 (premier bit émis) à 57.}
+
+\begin{tableau}{|l|c|c|X|}
+    Champ & Positions & Bits & Valeur sur le fil \\
+    SOF & 0 & 1 & \texttt{0} \\
+    Identifiant (début) & 1 -- 4 & 4 & \texttt{0000} \\
+    \textbf{Stuffing n°1} & 5 & 1 & \texttt{1} \\
+    Identifiant (fin) & 6 -- 12 & 7 & \texttt{0010100} \\
+    RTR, IDE, r0 & 13 -- 15 & 3 & \texttt{000} \\
+    \textbf{Stuffing n°2} & 16 & 1 & \texttt{1} \\
+    DLC & 17 -- 20 & 4 & \texttt{0001} \\
+    Données (début) & 21 -- 25 & 5 & \texttt{00000} \\
+    \textbf{Stuffing n°3} & 26 & 1 & \texttt{1} \\
+    Données (fin) & 27 -- 29 & 3 & \texttt{001} \\
+    CRC (\texttt{0x7753}) & 30 -- 44 & 15 & \texttt{111011101010011} \\
+    Délimiteur CRC & 45 & 1 & \texttt{1} \\
+    ACK + délimiteur & 46 -- 47 & 2 & \texttt{11} \\
+    EOF & 48 -- 54 & 7 & \texttt{1111111} \\
+    Intermission & 55 -- 57 & 3 & \texttt{111} \\
+\end{tableau}
+
+\txt{L'identifiant \texttt{0x14} sur 11 bits s'écrit \texttt{00000010100}. Les trois bits de stuffing sont insérés après cinq bits identiques consécutifs :}
+
+\begin{liste}
+    \item n°1 (position 5) : après le SOF et les quatre premiers 0 de l'identifiant ;
+    \item n°2 (position 16) : après les deux derniers 0 de l'identifiant et les trois 0 de RTR, IDE, r0 ;
+    \item n°3 (position 26) : après le dernier 0 du DLC et les quatre premiers 0 de la donnée. Le bit de stuffing précédent (1) remet le comptage à zéro : il faut donc cinq nouveaux 0.
+\end{liste}
+
+\txt{Sans ces trois bits, la trame logique compte 55 bits ($47 + 8 \times 1$).}
+
+\txt{\question{2} On reprend l'automate \texttt{OctetTx} et on l'adapte pour créer \texttt{TrameFixeTx}. C'est toujours un automate de Moore avec les trois mêmes états : \texttt{IDLE}, \texttt{WAIT\_BIT\_TICK} et \texttt{SEND\_DATA\_IN}. Ports :}
+
+\begin{liste}
+    \item entrées : \texttt{start : bit}, \texttt{bit\_tick : bit} ;
+    \item sorties : \texttt{canTx : bit}, \texttt{busy : bit}.
+\end{liste}
+
+\txt{Ce qui change par rapport au jalon 1 :}
+
+\begin{liste}
+    \item l'entrée \texttt{dataIn} disparaît : la trame est stockée dans un registre \texttt{trame\_fixe} de 58 bits, initialisé au reset ;
+    \item le registre de position \texttt{i} passe à \texttt{uint<6>} : il doit aller de 57 à 0, et $2^6 = 64 \geq 58$ ;
+    \item au départ, on fait \texttt{i := FIFTY\_SEVEN} (57) au lieu de 7 ;
+    \item dans \texttt{IDLE} et \texttt{WAIT\_BIT\_TICK}, on impose \texttt{canTx = 1} : c'est le niveau récessif du bus CAN, demandé avant et après la trame.
+\end{liste}
+
+\txt{Dans l'éditeur, l'indice 0 est le poids faible. Le bit le plus à gauche de la chaîne est donc \texttt{trame\_fixe[57]}. En décomptant \texttt{i} de 57 à 0, on émet la chaîne de gauche à droite. La position dans la chaîne vaut $57 - i$.}
+
+\begin{center}
+    \figcase[cadre]{0.55}{../images/question3.2_jalon2_automate_trame_fixe_tx.png}{Automate \texttt{TrameFixeTx} (\texttt{automates/question3.2\_jalon2\_automate\_TrameFixeTx.json})}
+\end{center}
+
+\txt{\textbf{Problème de la valeur initiale.} AutomataToVHDL n'accepte pas la valeur binaire de 58 bits comme valeur de reset d'un \texttt{uint<58>} :}
+
+\begin{lstlisting}
+0000010010100000100010000010011110111010100111111111111111
+\end{lstlisting}
+
+\txt{On l'a donc convertie en décimal dans l'éditeur : \texttt{5209626197524479}. Ensuite, on a modifié à la main le VHDL généré pour remettre la version binaire, plus lisible et facile à comparer à la référence :}
+
+\begin{lstlisting}[language=VHDL]
+signal trame_fixe, atv_next_trame_fixe : unsigned((58) - 1 downto 0)
+    := "0000010010100000100010000010011110111010100111111111111111";
+...
+if reset = '1' then
+  trame_fixe <= "0000010010100000100010000010011110111010100111111111111111";
+\end{lstlisting}
+
+\txt{\question{3} \textbf{Testbench \texttt{tb\_TrameFixeTx}.} Il instancie la base de temps \texttt{CanBitTime} (\texttt{BIT\_CYCLES = 800} par défaut) et \texttt{TrameFixeTx}. La sortie \texttt{bit\_tick} de la base de temps pilote l'entrée \texttt{bit\_tick} de \texttt{TrameFixeTx}. L'horloge vaut 10~ns. Le \texttt{reset} est à 1 pendant 10~µs. On envoie ensuite une impulsion \texttt{start} de 1~µs, puis on observe pendant 400~µs.}
+
+\begin{center}
+    \figcase[cadre]{1}{../images/question3.2_jalon2_tb_trame_fixe.png}{Chronogramme de \texttt{tb\_TrameFixeTx} : \texttt{start}, \texttt{bit\_tick}, \texttt{canTx} et \texttt{busy}}
+\end{center}
+
+\txt{\textbf{Résultats.}}
+
+\begin{liste}
+    \item Après \texttt{start}, \texttt{busy} passe à 1. L'émission commence au premier \texttt{bit\_tick}, à environ 18~µs.
+    \item On lit sur \texttt{canTx}, intervalle par intervalle, les 58 bits de la chaîne de référence. On retrouve les groupes de 1 : les trois bits de stuffing isolés, puis le CRC, et la longue suite de 1 de la fin de trame.
+    \item Il n'y a pas de décalage d'un intervalle : le premier bit (SOF) dure un temps bit complet.
+    \item Après le 58\textsuperscript{e} bit, \texttt{busy} repasse à 0 : l'automate retourne dans \texttt{IDLE}.
+    \item \texttt{canTx} vaut 1 avant \texttt{start}, pendant l'attente du premier \texttt{bit\_tick} et après la trame.
+\end{liste}
+
+\txt{\question{4} À 125~kbit/s, un bit dure 8~µs. La durée de la trame vaut :}
+
+\[ T_{trame} = 58 \times 8~\mu\text{s} = 464~\mu\text{s} \]
+
+\txt{Sur le chronogramme, l'émission va de 17,985~µs à 481,985~µs, soit exactement 464~µs.}
+
