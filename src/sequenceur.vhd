@@ -18,7 +18,7 @@ entity Sequenceur is
     clock : in std_logic;
     reset : in std_logic;
     start : in std_logic;
-    dlc : in unsigned((8) - 1 downto 0);
+    dlc : in unsigned((4) - 1 downto 0);
     dataIn : in unsigned((64) - 1 downto 0);
     bit_tick : in std_logic;
     inReady : in std_logic;
@@ -29,9 +29,9 @@ entity Sequenceur is
 end entity Sequenceur;
 
 architecture rtl of Sequenceur is
-  type atv_state_type is (IDLE, SOF, ID, RTR, DLC_state, DATA, CRC_SEQ, CRC_DEL, ACK, EOF, INT);
+  type atv_state_type is (IDLE, SOF, ID, RTR, DLC_state, DATA, CRC_SEQ, CRC_DEL, ACK, EOF, INT, WAIT_BIT_TICK);
   signal atv_state, atv_next_state : atv_state_type := IDLE;
-  signal dlc_save, atv_next_dlc_save : unsigned((8) - 1 downto 0) := to_unsigned(0, 8);
+  signal dlc_save, atv_next_dlc_save : unsigned((4) - 1 downto 0) := to_unsigned(0, 4);
   signal dataIn_save, atv_next_dataIn_save : unsigned((64) - 1 downto 0) := to_unsigned(0, 64);
   signal id_save, atv_next_id_save : unsigned((11) - 1 downto 0) := to_unsigned(20, 11);
   signal i, atv_next_i : unsigned((7) - 1 downto 0) := to_unsigned(0, 7);
@@ -57,7 +57,7 @@ begin
   end process;
 
   atv_transition: process(all)
-    variable atv_tmp_dlc_save : unsigned((8) - 1 downto 0);
+    variable atv_tmp_dlc_save : unsigned((4) - 1 downto 0);
     variable atv_tmp_dataIn_save : unsigned((64) - 1 downto 0);
     variable atv_tmp_id_save : unsigned((11) - 1 downto 0);
     variable atv_tmp_i : unsigned((7) - 1 downto 0);
@@ -72,7 +72,7 @@ begin
     case atv_state is
       when IDLE =>
         if ((start = '1') and (dlc < to_unsigned(NINE, dlc'length))) then
-          atv_next_state <= SOF;
+          atv_next_state <= WAIT_BIT_TICK;
           atv_tmp_dataIn_save := dataIn;
           atv_tmp_dlc_save := dlc;
         else
@@ -113,7 +113,7 @@ begin
           atv_tmp_i := (atv_tmp_i - to_unsigned(1, atv_tmp_i'length));
         elsif ((((i = to_unsigned(0, i'length)) and (dlc_save > to_unsigned(0, i'length))) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= DATA;
-          atv_tmp_i := shift_left(resize(dlc_save, atv_tmp_i'length), 3) - 1;
+          atv_tmp_i := to_unsigned(SIXTY_THREE, atv_tmp_i'length);
         elsif ((((i = to_unsigned(0, i'length)) and (dlc_save = to_unsigned(0, i'length))) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= CRC_SEQ;
           atv_tmp_i := to_unsigned(FOURTEEN, atv_tmp_i'length);
@@ -121,10 +121,10 @@ begin
           atv_next_state <= DLC_state;
         end if;
       when DATA =>
-        if (((i = to_unsigned(0, i'length)) and (bit_tick = '1')) and (inReady = '1')) then
+        if (((i = (to_unsigned(64, i'length) - shift_left(resize(dlc_save, i'length), 3))) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= CRC_SEQ;
           atv_tmp_i := to_unsigned(FOURTEEN, atv_tmp_i'length);
-        elsif (((i > to_unsigned(0, i'length)) and (bit_tick = '1')) and (inReady = '1')) then
+        elsif (((i > (to_unsigned(64, i'length) - shift_left(resize(dlc_save, i'length), 3))) and (bit_tick = '1')) and (inReady = '1')) then
           atv_next_state <= DATA;
           atv_tmp_i := (atv_tmp_i - to_unsigned(1, atv_tmp_i'length));
         else
@@ -175,6 +175,12 @@ begin
         else
           atv_next_state <= INT;
         end if;
+      when WAIT_BIT_TICK =>
+        if (bit_tick = '1') then
+          atv_next_state <= SOF;
+        else
+          atv_next_state <= WAIT_BIT_TICK;
+        end if;
     end case;
     atv_next_dlc_save <= atv_tmp_dlc_save;
     atv_next_dataIn_save <= atv_tmp_dataIn_save;
@@ -187,7 +193,7 @@ begin
   begin
     case atv_state is
       when IDLE =>
-        logicalBit <= '0';
+        logicalBit <= '1';
         logicalValid <= '0';
         stuffEnable <= '0';
       when SOF =>
@@ -229,6 +235,10 @@ begin
       when INT =>
         logicalBit <= '1';
         logicalValid <= '1';
+        stuffEnable <= '0';
+      when WAIT_BIT_TICK =>
+        logicalBit <= '1';
+        logicalValid <= '0';
         stuffEnable <= '0';
     end case;
   end process;

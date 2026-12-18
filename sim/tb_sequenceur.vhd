@@ -9,7 +9,7 @@ architecture sim of tb_Sequenceur is
   signal clock_tb        : std_logic := '0';
   signal reset_tb        : std_logic := '1';
   signal start_tb        : std_logic := '0';
-  signal dlc_tb          : unsigned(7 downto 0)  := (others => '0');
+  signal dlc_tb          : unsigned(3 downto 0)  := (others => '0');
   signal dataIn_tb       : unsigned(63 downto 0) := (others => '0');
   signal bit_tick_tb     : std_logic;
   signal bit_sample_tb   : std_logic;
@@ -57,9 +57,9 @@ begin
     reset_tb <= '0';
     inReady_tb <= '1';
 
-    -- Trame de référence : DLC = 1, donnée 0x01
-    dlc_tb    <= to_unsigned(1, 8);
-    dataIn_tb <= x"0000000000000001";
+    -- Trame de rï¿½fï¿½rence : DLC = 1, donnï¿½e 0x01
+    dlc_tb    <= to_unsigned(1, 4);
+    dataIn_tb <= x"0100000000000000";
 
     -- Impulsion start d'un cycle d'horloge
     wait until rising_edge(clock_tb);
@@ -70,13 +70,13 @@ begin
     -- Cas dlc = 0
     -- Pas de DATA produite, on passe directement aux CRC
     -- SOF ID            RTR IDE r0 DLC    DATA  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
-    --  0  000'0001'0100  0   0   0  0001    X   111'0111'0101'0011    1      11   1111111   111
-    wait for 500 us;
+    --  0  000'0001'0100  0   0   0  0000    X   111'0111'0101'0011    1      11   1111111   111
+    wait for 1 ms;
     reset_tb <= '0';
     inReady_tb <= '1';
 
-    -- Trame de référence : DLC = 0, donnée 0
-    dlc_tb    <= to_unsigned(0, 8);
+    -- Trame de rï¿½fï¿½rence : DLC = 0, donnï¿½e 0
+    dlc_tb    <= to_unsigned(0, 4);
     dataIn_tb <= (others => '0');
 
     -- Impulsion start d'un cycle d'horloge
@@ -86,13 +86,13 @@ begin
     start_tb <= '0';
 
     -- Cas dlc > 8
-    -- Start ignoré
-    wait for 500 us;
+    -- Start ignorï¿½
+    wait for 1 ms;
     reset_tb <= '0';
     inReady_tb <= '1';
 
-    -- Trame de référence : DLC = 9, donnée 0
-    dlc_tb    <= to_unsigned(9, 8);
+    -- Trame de rï¿½fï¿½rence : DLC = 9, donnï¿½e 0
+    dlc_tb    <= to_unsigned(9, 4);
     dataIn_tb <= (others => '0');
 
     -- Impulsion start d'un cycle d'horloge
@@ -105,13 +105,13 @@ begin
     -- Cas dlc = 2
     -- SOF ID            RTR IDE r0 DLC    DATA                  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
     --  0  000'0001'0100  0   0   0  0010  1010'0101'0011'1100   111'0111'0101'0011    1      11   1111111   111
-    wait for 500 us;
+    wait for 1 ms;
     reset_tb <= '0';
     inReady_tb <= '1';
 
-    -- Trame de référence : DLC = 2, donnée 0xA53C
-    dlc_tb    <= to_unsigned(2, 8);
-    dataIn_tb <= 64x"A53C";
+    -- Trame de rï¿½fï¿½rence : DLC = 2, donnï¿½e 0xA53C
+    dlc_tb    <= to_unsigned(2, 4);
+    dataIn_tb <= x"A53C000000000000";
 
     -- Impulsion start d'un cycle d'horloge
     wait until rising_edge(clock_tb);
@@ -119,16 +119,16 @@ begin
     wait until rising_edge(clock_tb);
     start_tb <= '0';
 
-    -- Modification de dataIn après le start
+    -- Modification de dataIn aprï¿½s le start
     -- SOF ID            RTR IDE r0 DLC    DATA                  CRC_SEQ            CRC_DEL    ACK  EOF       Intermission
     --  0  000'0001'0100  0   0   0  0010  1010'0101'0011'1100   111'0111'0101'0011    1      11   1111111   111
-    wait for 500 us;
+    wait for 1 ms;
     reset_tb <= '0';
     inReady_tb <= '1';
 
-    -- Trame de référence : DLC = 2, donnée 0xA53C
-    dlc_tb    <= to_unsigned(2, 8);
-    dataIn_tb <= 64x"A53C";
+    -- Trame de rï¿½fï¿½rence : DLC = 2, donnï¿½e 0xA53C
+    dlc_tb    <= to_unsigned(2, 4);
+    dataIn_tb <= x"A53C000000000000";
 
 
     -- Impulsion start d'un cycle d'horloge
@@ -138,10 +138,10 @@ begin
     start_tb <= '0';
 
     wait for 200 us;
-    dataIn_tb <= 64x"A53D";
+    dataIn_tb <= x"A53D000000000000";
 
 
-    wait for 14 us;
+    wait for 10 ms;
     assert false report "Fin de la simulation du Sequenceur" severity note;
     wait;
   end process;
