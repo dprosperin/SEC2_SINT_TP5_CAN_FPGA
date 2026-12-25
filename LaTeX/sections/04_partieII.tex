@@ -1,0 +1,116 @@
+% !TEX root = ../main.tex
+\newpage
+\sect{Partie II -- Calculer une trame CAN valide}
+
+% ---------------------------------------------------------------------
+\subsect{4.2 Jalon 5 -- Ajouter les bits de stuffing}
+
+\txt{Le \texttt{BitStuffer} se place entre le \texttt{Sequenceur} et le bus. Du SOF au dernier bit du CRC, il insère un bit de valeur opposée après cinq bits identiques consécutifs : un 1 après cinq 0, un 0 après cinq 1.}
+
+\txt{\textbf{Rôle de \texttt{inReady}.} Un bit inséré occupe un temps bit sur le bus. Pendant ce temps, le séquenceur ne doit pas avancer :}
+
+\begin{liste}
+    \item \texttt{inReady = 1} : le stuffer prend le bit présenté et le séquenceur passe au suivant au prochain \texttt{bit\_tick} ;
+    \item \texttt{inReady = 0} : le stuffer va insérer un bit. Le séquenceur s'arrête et garde son bit courant ;
+    \item sans cet arrêt, le séquenceur avancerait quand même : le bit de stuffing prendrait la place d'un bit de la trame, qui serait perdu.
+\end{liste}
+
+\txt{\question{1} \textbf{Concevoir l'automate.} On a procédé par étapes.}
+
+\txt{\textbf{Étape 1 : automate sur papier.} On a d'abord fixé les quatre états et les registres. Cette version contenait encore des erreurs, corrigées ensuite (voir la fin de cette partie).}
+
+\begin{center}
+    \figcase[cadre]{0.45}{../images/question4.2_jalon5_bitstuffer_automate_papier.jpg}{Première version de l'automate \texttt{BitStuffer}, sur papier}
+\end{center}
+
+\txt{\textbf{Étape 2 : saisie dans AutomataToVHDL.} C'est un automate de Moore :}
+
+\begin{tableau}{|l|c|c|X|}
+    État & \texttt{outBit} & \texttt{inReady} & Rôle \\
+    \texttt{IDLE} & 1 & 1 & Repos, bus récessif \\
+    \texttt{CPT} & \texttt{inBit\_save} & 1 & Zone de stuffing : émet le bit et compte les bits identiques \\
+    \texttt{ADD\_BIT} & \texttt{inBit\_save} & 0 & Émet le cinquième bit identique et bloque le séquenceur \\
+    \texttt{STUFF\_DISABLE} & \texttt{inBit\_save} & 1 & Hors zone : recopie le bit sans insertion \\
+\end{tableau}
+
+\txt{Registres :}
+
+\begin{liste}
+    \item \texttt{inBit\_save : bit} : bit en cours d'émission ;
+    \item \texttt{type\_bit : bit} : valeur de la série en cours ;
+    \item \texttt{cpt\_bit : uint<3>} : nombre de bits identiques déjà pris dans la série.
+\end{liste}
+
+\begin{center}
+    \figcase[cadre]{0.75}{../images/question4.2_jalon5_bitStuffer_automate.png}{Automate \texttt{BitStuffer} (\texttt{automates/question4.2\_jalon5\_bitStuffer\_automate.json})}
+\end{center}
+
+\txt{\textbf{Étape 3 : gestion de l'insertion.} Toutes les transitions attendent \texttt{bit\_tick = 1}. Dans \texttt{CPT} :}
+
+\begin{liste}
+    \item bit différent de \texttt{type\_bit} : nouvelle série, \texttt{cpt\_bit := 1} ;
+    \item bit identique et \texttt{cpt\_bit} $\neq$ 4 : \texttt{cpt\_bit := cpt\_bit + 1} ;
+    \item bit identique et \texttt{cpt\_bit = 4} : c'est le cinquième, on passe dans \texttt{ADD\_BIT} ;
+    \item au \texttt{bit\_tick} suivant, \texttt{ADD\_BIT} $\rightarrow$ \texttt{CPT} charge le bit opposé (\texttt{!type\_bit}). Il compte comme premier bit de la série suivante : \texttt{cpt\_bit := 1}.
+\end{liste}
+
+\txt{\textbf{Étape 4 : génération du VHDL et correction à la main.} L'outil a traduit \texttt{!inBit} et \texttt{!type\_bit} par deux registres \texttt{not\_inBit} et \texttt{not\_type\_bit}, jamais mis à jour et donc bloqués à 0. On les a remplacés par \texttt{not inBit} et \texttt{not type\_bit}. Cette correction est à refaire à chaque nouvelle génération.}
+
+\txt{\question{2} \textbf{Entrée et sortie de la zone.}}
+
+\begin{liste}
+    \item Entrée (\texttt{stuffEnable = 1}) : on passe dans \texttt{CPT} avec \texttt{cpt\_bit := 1} et \texttt{type\_bit := inBit}. Le comptage repart donc à chaque trame.
+    \item Sortie (\texttt{stuffEnable = 0}) : on passe dans \texttt{STUFF\_DISABLE}, où les bits sont recopiés. Les sept 1 de l'EOF ne déclenchent aucune insertion.
+    \item Fin de trame (\texttt{inValid = 0}) : retour dans \texttt{IDLE}.
+\end{liste}
+
+\txt{\question{3} \textbf{Tester le stuffer seul.} \textbf{Testbench \texttt{tb\_BitStuffer}.} Il joue le rôle du séquenceur : il garde son bit tant que \texttt{inReady = 0}. Pour raccourcir la simulation, \texttt{BIT\_CYCLES = 8}, soit un temps bit de 80~ns (8~µs sur la carte). La barre sépare les bits de la zone de stuffing et les bits hors zone ; le bit inséré est souligné.}
+
+\begin{tableau}{|c|X[2]|l|l|}
+    Test & Cas & Entrée & Sortie \texttt{outBit} \\
+    1 & Six zéros & \texttt{000000 | 1} & \texttt{00000\underline{1}0 | 1} \\
+    2 & Cinq uns, puis 0 et 1 & \texttt{1111101 | 1} & \texttt{11111\underline{0}01 | 1} \\
+    3 & Séquence alternée & \texttt{01010101 | 1} & \texttt{01010101 | 1} \\
+    4 & Fin du CRC sur cinq bits identiques & \texttt{011111 | 111} & \texttt{011111\underline{0} | 111} \\
+    5 & Sept uns hors zone & \texttt{| 1111111} & \texttt{| 1111111} \\
+\end{tableau}
+
+\begin{center}
+    \figcase[cadre]{0.72}{../images/question4.2_jalon5_simu_bitStuffer.png}{Chronogramme de \texttt{tb\_BitStuffer} : les cinq tests, avec \texttt{inReady} et l'état courant \texttt{atv\_state}}
+\end{center}
+
+\txt{Les cinq sorties sont celles attendues. Dans le test 4, le bit inséré sort bien avant le délimiteur, même si \texttt{stuffEnable} est déjà retombé à 0.}
+
+\txt{\textbf{Avec le séquenceur.} On relie ensuite les deux automates. Pour \texttt{dlc = 1} et la donnée \texttt{0x01}, on retrouve exactement les 58 bits de la trame de référence. Le CRC est encore constant (\texttt{0x7753}) :}
+
+\begin{tableau}{|c|X|c|c|c|}
+    \texttt{dlc} & Données & Bits logiques & Bits insérés & Bits physiques \\
+    0 & aucune & 47 & 2 & 49 \\
+    1 & \texttt{01} & 55 & 3 & 58 \\
+    2 & \texttt{A5 3C} & 63 & 2 & 65 \\
+    8 & \texttt{A5 3C 01 23 45 67 89 AB} & 111 & 4 & 115 \\
+\end{tableau}
+
+\txt{La trame avec \texttt{dlc = 2} a moins de bits insérés que celle avec \texttt{dlc = 1} : les insertions dépendent des bits, pas du DLC.}
+
+\txt{\question{4} \textbf{Lire \texttt{inReady} sur le chronogramme (test 1).} La sortie a un temps bit de retard sur l'entrée, car le bit est d'abord mémorisé dans \texttt{inBit\_save}.}
+
+\begin{liste}
+    \item De 895 à 975~ns : l'état est \texttt{ADD\_BIT}. Le cinquième 0 est émis et \texttt{inReady = 0}.
+    \item À 975~ns : \texttt{bit\_tick} arrive avec \texttt{inReady = 0}. Le sixième 0 n'est pas pris, il reste présenté sur \texttt{inBit}.
+    \item De 975 à 1055~ns : le 1 inséré est émis et \texttt{inReady} est revenu à 1.
+    \item À 1055~ns : le sixième 0 est pris, puis émis jusqu'à 1135~ns. Aucun bit n'est perdu.
+\end{liste}
+
+\txt{Le sixième 0 reste donc présenté deux temps bit au lieu d'un. Chaque insertion allonge la trame d'un temps bit : 80~ns ici, 8~µs à 125~kbit/s. Pour la trame de référence, les trois insertions ajoutent 24~µs ($55 \times 8 = 440$~µs devient $58 \times 8 = 464$~µs).}
+
+\txt{\textbf{Difficultés rencontrées.}}
+
+\begin{liste}
+    \item \textbf{Synchronisation avec \texttt{inReady}.} C'est une sortie de Moore : elle doit annoncer ce que fera la transition suivante. Nos premières versions perdaient des bits ou les émettaient deux fois. Règle retenue : à chaque \texttt{bit\_tick}, \texttt{inReady = 1} si et seulement si la transition prend \texttt{inBit}. C'est donc l'état qui émet le cinquième bit qui impose \texttt{inReady = 0}.
+    \item \textbf{Détection d'un changement de valeur.} On comparait \texttt{type\_bit} à \texttt{inBit\_save}, presque toujours égaux. Il faut le comparer au bit entrant \texttt{inBit}.
+    \item \textbf{Transition sans \texttt{bit\_tick}.} Elle pouvait se déclencher au milieu d'un temps bit. Toutes les transitions testent maintenant \texttt{bit\_tick = 1}.
+    \item \textbf{Niveau au repos.} \texttt{IDLE} émettait 0. On a corrigé à 1, le niveau récessif.
+    \item \textbf{Priorité des transitions.} Dans le \texttt{if \ldots\ elsif} généré, la première condition vraie l'emporte : l'automate pouvait continuer à compter dans l'EOF. On a rendu les conditions exclusives (\texttt{cpt\_bit = 4} ou $\neq$ 4, \texttt{stuffEnable = 1} ou 0).
+    \item \textbf{Erreurs qui se compensent.} Un SOF pris deux fois et un bit perdu à l'insertion donnaient quand même les 58 bits attendus. La trame de référence ne suffit donc pas : d'où les cinq tests et les autres valeurs de \texttt{dlc}.
+\end{liste}
